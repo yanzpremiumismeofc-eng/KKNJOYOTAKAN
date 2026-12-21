@@ -3,14 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Denah Live 3D — KKN Joyontakan</title>
+  <title>Peta Live KKN Joyontakan</title>
+  <!-- Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Leaflet CSS & JS (Peta Interaktif Asli + Pinch Zoom 2 Jari) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #0b1220;
-      --glass: rgba(255, 255, 255, 0.9);
+      --glass: rgba(255, 255, 255, 0.92);
       --glass-dark: rgba(15, 23, 42, 0.85);
-      --border: rgba(255, 255, 255, 0.35);
+      --border: rgba(255, 255, 255, 0.45);
       --border-dark: rgba(15, 23, 42, 0.14);
       --text: #0f172a;
       --muted: #475569;
@@ -22,16 +26,13 @@
       --basecamp: #ef4444;
       --pakrt: #22c55e;
       --ibukader: #2563eb;
-      --tilt: 46deg;
-      --rot: 0deg;
-      --scale: 1;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1220 75%);
+      background: #0b1220;
       color: var(--text);
       overflow: hidden;
       height: 100dvh;
@@ -42,7 +43,7 @@
     #login-screen {
       position: fixed;
       inset: 0;
-      z-index: 300;
+      z-index: 500;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -53,10 +54,10 @@
     .login-card {
       width: 100%;
       max-width: 390px;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(20px);
       -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.6);
       border-radius: 24px;
       padding: 28px 24px;
       box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
@@ -124,12 +125,26 @@
       overflow: hidden;
     }
 
+    /* Fullscreen Interactive Map */
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #e2e8f0;
+      transition: transform 0.35s ease;
+    }
+    #map.pin-mode { cursor: crosshair !important; }
+    .leaflet-control-zoom { display: none !important; } /* Kita pakai tombol custom */
+
+    /* ==================== TOPBAR ==================== */
     .topbar {
       position: fixed;
       top: 12px;
       left: 12px;
       right: 12px;
-      z-index: 40;
+      z-index: 400;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -152,7 +167,7 @@
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 7px 13px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -181,7 +196,7 @@
       color: var(--text);
       outline: none;
       cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
     }
 
     .toolbar-actions {
@@ -208,7 +223,7 @@
       font-weight: 700;
       color: var(--text);
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
       transition: transform 0.1s, background 0.15s;
       white-space: nowrap;
     }
@@ -216,177 +231,20 @@
     .icon-btn:active { transform: scale(0.95); }
     .icon-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .icon-btn.gps-live { background: #059669; color: #fff; border-color: #34d399; }
-    .icon-btn.gps-warn { background: #d97706; color: #fff; border-color: #fbbf24; }
     .icon-btn.badge { background: var(--primary); color: #fff; border-color: var(--primary); }
     .icon-btn.sos { background: var(--danger); color: #fff; border-color: var(--danger); }
 
-    /* ==================== 3D MAP STAGE ==================== */
-    #map-viewport {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      perspective: 1250px;
-      perspective-origin: 50% 44%;
-      overflow: hidden;
-      padding: 72px 16px 104px;
-      touch-action: none;
-    }
-
-    #map-viewport::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
-      background-size: 36px 36px;
-      pointer-events: none;
-    }
-
-    #map-stage {
-      position: relative;
-      height: min(68dvh, 520px);
-      max-height: 100%;
-      max-width: min(92vw, 460px);
-      aspect-ratio: 382 / 438;
-      transform-style: preserve-3d;
-      transform: scale(var(--scale)) rotateX(var(--tilt)) rotateZ(var(--rot));
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #map-stage::before {
-      content: "";
-      position: absolute;
-      inset: 6px;
-      border-radius: 18px;
-      background: rgba(0, 0, 0, 0.55);
-      filter: blur(24px);
-      transform: translateZ(-28px);
-      pointer-events: none;
-    }
-
-    #map-stage::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 16px;
-      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-      transform: translateZ(-12px);
-      box-shadow: 0 12px 0 #090f1d;
-      pointer-events: none;
-    }
-
-    #map-container {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 16px;
-      overflow: visible;
-      transform-style: preserve-3d;
-      cursor: crosshair;
-      user-select: none;
-      border: 2px solid rgba(255, 255, 255, 0.45);
-      background: #1e293b;
-    }
-
-    #map-container.pin-mode {
-      cursor: cell;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35);
-    }
-
-    #map-image-wrap {
-      position: absolute;
-      inset: 0;
-      border-radius: 14px;
-      overflow: hidden;
-      pointer-events: none;
-    }
-
-    #map-image {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      pointer-events: none;
-    }
-
-    .landmark-pin,
-    .marker {
-      position: absolute;
-      transform-style: preserve-3d;
-      transform-origin: center bottom;
-      transform: translate(-50%, -100%) rotateZ(calc(var(--rot) * -1)) rotateX(calc(var(--tilt) * -1)) translateZ(4px);
-      transition: left 0.08s linear, top 0.08s linear, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    /* ==================== CUSTOM LEAFLET MARKERS ==================== */
+    .user-marker-wrap {
       display: flex;
       flex-direction: column;
       align-items: center;
-    }
-
-    .pin-shadow {
-      position: absolute;
-      bottom: -3px;
-      left: 50%;
-      width: 14px;
-      height: 6px;
-      background: rgba(0, 0, 0, 0.38);
-      border-radius: 50%;
-      transform: translateX(-50%);
-      filter: blur(2px);
+      transform: translate(-50%, -100%);
       pointer-events: none;
     }
 
-    .landmark-pin { z-index: 8; cursor: pointer; }
-    .landmark-tag {
-      background: rgba(15, 23, 42, 0.9);
-      color: #f8fafc;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 7px;
-      white-space: nowrap;
-      margin-bottom: 3px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-    }
-    .landmark-stem {
-      width: 2.5px;
-      height: 12px;
-      background: rgba(255, 255, 255, 0.9);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    }
-    .landmark-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      background: #64748b;
-      border: 2.5px solid #fff;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-    }
-    .landmark-pin.cat-basecamp .landmark-dot { background: var(--basecamp); width: 15px; height: 15px; }
-    .landmark-pin.cat-basecamp .landmark-tag { background: rgba(185, 28, 28, 0.95); border-color: #fca5a5; }
-    .landmark-pin.cat-pak-rt .landmark-dot { background: var(--pakrt); width: 15px; height: 15px; }
-    .landmark-pin.cat-pak-rt .landmark-tag { background: rgba(21, 128, 61, 0.95); border-color: #86efac; }
-    .landmark-pin.cat-ibu-kader .landmark-dot { background: var(--ibukader); width: 15px; height: 15px; }
-    .landmark-pin.cat-ibu-kader .landmark-tag { background: rgba(29, 78, 216, 0.95); border-color: #93c5fd; }
-
-    .marker { z-index: 12; pointer-events: none; }
-    .marker.me { z-index: 18; }
-    .marker.sos-active .marker-pin {
-      background: var(--danger) !important;
-      animation: pulseSos 0.8s infinite;
-    }
-
-    @keyframes pulseSos {
-      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.8); }
-      70% { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
-    }
-
     .chat-bubble {
-      max-width: 165px;
+      max-width: 170px;
       background: #fff;
       color: #0f172a;
       font-size: 11px;
@@ -394,7 +252,7 @@
       padding: 5px 9px;
       border-radius: 10px;
       margin-bottom: 4px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
       border: 1px solid rgba(15, 23, 42, 0.12);
       text-align: center;
       word-wrap: break-word;
@@ -414,12 +272,12 @@
       border-radius: 999px;
       white-space: nowrap;
       margin-bottom: 3px;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
       display: flex;
       align-items: center;
       gap: 4px;
     }
-    .marker.me .marker-label { background: var(--primary); }
+    .user-marker-wrap.me .marker-label { background: var(--primary); }
     .marker-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
     .marker-pin {
@@ -428,38 +286,80 @@
       border-radius: 50%;
       background: var(--warn);
       border: 2.5px solid #fff;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     }
-    .marker.me .marker-pin {
+    .user-marker-wrap.me .marker-pin {
       width: 20px;
       height: 20px;
       background: var(--primary);
-      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(0, 0, 0, 0.4);
     }
+    .user-marker-wrap.sos-active .marker-pin {
+      background: var(--danger) !important;
+      animation: pulseSos 0.8s infinite;
+    }
+    @keyframes pulseSos {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.8); }
+      70% { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    .landmark-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+      cursor: pointer;
+    }
+    .landmark-tag {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 7px;
+      white-space: nowrap;
+      margin-bottom: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    }
+    .landmark-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #64748b;
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
+    .landmark-wrap.cat-basecamp .landmark-dot { background: var(--basecamp); width: 16px; height: 16px; }
+    .landmark-wrap.cat-basecamp .landmark-tag { background: rgba(185, 28, 28, 0.95); }
+    .landmark-wrap.cat-pak-rt .landmark-dot { background: var(--pakrt); width: 15px; height: 15px; }
+    .landmark-wrap.cat-pak-rt .landmark-tag { background: rgba(21, 128, 61, 0.95); }
+    .landmark-wrap.cat-ibu-kader .landmark-dot { background: var(--ibukader); width: 15px; height: 15px; }
+    .landmark-wrap.cat-ibu-kader .landmark-tag { background: rgba(29, 78, 216, 0.95); }
 
     /* ==================== CONTROLS ==================== */
     .cam-controls {
       position: fixed;
-      bottom: 14px;
+      bottom: 18px;
       left: 14px;
-      z-index: 35;
+      z-index: 400;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      pointer-events: auto;
     }
-    .cam-row { display: flex; align-items: center; gap: 5px; }
+    .cam-row { display: flex; align-items: center; gap: 6px; }
     .cam-btn {
       background: var(--glass);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 0.76rem;
-      font-weight: 700;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      font-weight: 800;
       color: var(--text);
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
     }
     .cam-btn:hover { background: #fff; }
     .cam-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -472,44 +372,16 @@
       border-radius: 10px;
       padding: 6px 10px;
       font-size: 0.72rem;
-      max-width: 245px;
+      max-width: 260px;
       line-height: 1.35;
     }
-
-    .dpad {
-      position: fixed;
-      bottom: 14px;
-      right: 14px;
-      z-index: 35;
-      display: grid;
-      grid-template-columns: repeat(3, 42px);
-      grid-template-rows: repeat(2, 42px);
-      gap: 6px;
-    }
-    .dpad button {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--glass);
-      backdrop-filter: blur(12px);
-      color: var(--text);
-      font-weight: 800;
-      font-size: 1rem;
-      cursor: pointer;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
-      touch-action: manipulation;
-    }
-    .dpad button:active { background: #dbeafe; }
-    .dpad .up { grid-column: 2; grid-row: 1; }
-    .dpad .left { grid-column: 1; grid-row: 2; }
-    .dpad .down { grid-column: 2; grid-row: 2; }
-    .dpad .right { grid-column: 3; grid-row: 2; }
 
     /* ==================== PANELS ==================== */
     .side-panel {
       position: fixed;
       top: 62px;
       left: 12px;
-      width: min(290px, calc(100vw - 24px));
+      width: min(295px, calc(100vw - 24px));
       max-height: calc(100dvh - 180px);
       overflow-y: auto;
       background: var(--glass);
@@ -518,8 +390,8 @@
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 13px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
-      z-index: 50;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.3);
+      z-index: 410;
       display: none;
     }
     .side-panel h3 {
@@ -557,15 +429,15 @@
       position: fixed;
       top: 62px;
       right: 12px;
-      bottom: 112px;
+      bottom: 24px;
       width: min(335px, calc(100vw - 24px));
       background: var(--glass);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border);
       border-radius: 18px;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
-      z-index: 55;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+      z-index: 420;
       display: none;
       flex-direction: column;
       overflow: hidden;
@@ -658,7 +530,7 @@
     #landmark-modal {
       position: fixed;
       inset: 0;
-      z-index: 250;
+      z-index: 500;
       background: rgba(15, 23, 42, 0.58);
       backdrop-filter: blur(4px);
       display: none;
@@ -694,13 +566,8 @@
       .status-select { padding: 6px 9px; font-size: 0.74rem; }
       .toolbar-actions { justify-content: flex-start; }
       .icon-btn { padding: 6px 10px; font-size: 0.75rem; }
-      #map-viewport { padding: 96px 10px 118px; }
-      #map-stage { height: auto; width: 88vw; max-height: 58dvh; }
       .hint-box { display: none; }
-      .cam-controls { bottom: 10px; left: 10px; }
-      .cam-btn { padding: 6px 9px; font-size: 0.72rem; }
-      .dpad { bottom: 10px; right: 10px; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(2, 38px); gap: 5px; }
-      .side-panel { top: auto; bottom: 112px; left: 10px; right: 10px; width: auto; max-height: 52dvh; }
+      .side-panel { top: auto; bottom: 72px; left: 10px; right: 10px; width: auto; max-height: 52dvh; }
       #chat-panel { top: auto; bottom: 0; left: 0; right: 0; width: 100%; height: 62dvh; border-radius: 20px 20px 0 0; }
     }
   </style>
@@ -710,9 +577,9 @@
   <!-- LOGIN SCREEN -->
   <div id="login-screen">
     <div class="login-card">
-      <div class="login-badge">3D Live GPS · KKN</div>
-      <h1>Denah Live Joyontakan</h1>
-      <p>Masuk dengan NIM terdaftar. Izin lokasi (GPS) akan otomatis aktif agar posisimu terlihat real-time tanpa delay oleh seluruh tim.</p>
+      <div class="login-badge">Live GPS Maps · KKN</div>
+      <h1>Peta Live Joyontakan</h1>
+      <p>Masuk dengan NIM terdaftar. Peta interaktif asli dengan zoom 2 jari & pelacakan GPS real-time tanpa delay.</p>
       <form id="login-form">
         <div class="field">
           <label for="nim-input">NIM Anggota</label>
@@ -776,6 +643,7 @@
       </div>
       <div class="toolbar-actions">
         <button class="icon-btn" id="gps-btn">Nyalakan GPS</button>
+        <button class="icon-btn" id="center-btn">Lokasiku</button>
         <button class="icon-btn" id="toggle-online-btn">Tim (0)</button>
         <button class="icon-btn" id="toggle-landmark-btn">Titik</button>
         <button class="icon-btn" id="add-pin-btn">+ Titik</button>
@@ -821,43 +689,24 @@
       </form>
     </div>
 
-    <!-- 3D MAP STAGE -->
-    <div id="map-viewport">
-      <div id="map-stage">
-        <div id="map-container" title="Klik area peta untuk geser manual jika di luar jangkauan GPS">
-          <div id="map-image-wrap">
-            <img id="map-image" src="assets/map-normal.jpg" alt="Denah 3D Joyontakan" />
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- PETA INTERAKTIF FULLSCREEN -->
+    <div id="map"></div>
 
-    <!-- 3D CAMERA CONTROLS -->
+    <!-- KONTROL PETA -->
     <div class="cam-controls">
       <div class="hint-box" id="hint-box">
-        GPS aktif otomatis · Bisa geser manual pakai klik / <b>WASD</b>
+        Cubit 2 jari / scroll untuk zoom · Klik <b>+ Titik</b> untuk tandai lokasi
       </div>
       <div class="cam-row">
-        <button class="cam-btn active" id="btn-3d">3D</button>
-        <button class="cam-btn" id="btn-rot-left">↺</button>
-        <button class="cam-btn" id="btn-rot-right">↻</button>
         <button class="cam-btn" id="btn-zoom-in">+</button>
         <button class="cam-btn" id="btn-zoom-out">−</button>
       </div>
-    </div>
-
-    <!-- D-PAD MOBILE -->
-    <div class="dpad">
-      <button class="up" data-dir="up" aria-label="Atas">↑</button>
-      <button class="left" data-dir="left" aria-label="Kiri">←</button>
-      <button class="down" data-dir="down" aria-label="Bawah">↓</button>
-      <button class="right" data-dir="right" aria-label="Kanan">→</button>
     </div>
   </div>
 
   <script>
     // ============================================================
-    // 1. KONFIGURASI SUPABASE (Wajib diisi URL & ANON KEY asli)
+    // 1. KONFIGURASI SUPABASE
     // ============================================================
     const SUPABASE_URL = "https://mivjttrsgwucllquaxve.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_2HSyUgFsR8STAtDizpyWYw_G2ksAjsu";
@@ -865,19 +714,11 @@
       realtime: { params: { eventsPerSecond: 20 } }
     });
 
-    // ============================================================
-    // 2. BATAS KOORDINAT GPS DENAH (Sesuaikan dari Google Maps)
-    // Cara ambil: Klik kanan pojok kiri-atas & kanan-bawah peta
-    // ============================================================
-    const MAP_BOUNDS = {
-      north: -7.590630499494773, // Batas ATAS peta
-      south: -7.592465511295806, // Batas BAWAH peta (Jl. Rebab)
-      west:  110.8178804155155, // Batas KIRI peta
-      east:  110.81869082864884  // Batas KANAN peta (Jl. Bonang III)
-    };
+    // Titik tengah awal Joyontakan (Surakarta)
+    const DEFAULT_CENTER = [-7.591548, 110.818285];
 
     // ============================================================
-    // 3. WHITELIST NIM & NAMA ANGGOTA KKN
+    // 2. WHITELIST NIM & NAMA ANGGOTA KKN
     // ============================================================
     const ALLOWED_USERS = {
       "202313109": "AISYAH HAROMAINI",
@@ -905,40 +746,40 @@
 
     let currentUser = null;
     let liveChannel = null;
-    let myPos = { x: 30, y: 46 }; // Default spawn di Basecamp KKN
+    let myLatLng = { lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] };
     let myStatus = "Di Posko";
     let isSatellite = false;
     let addPinMode = false;
     let pendingPinCoords = null;
     let unreadCount = 0;
     let chatOpen = false;
+    let firstGpsFix = true;
 
     // Live GPS State
     let gpsWatchId = null;
     let gpsEnabled = false;
 
-    // 3D Camera State
-    let is3D = true;
-    let camRot = 0;
-    let camScale = 1;
+    // Leaflet Map & Layers
+    let map = null;
+    let streetLayer = null;
+    let satLayer = null;
 
     const markers = new Map();
     const usersState = new Map();
     const landmarksState = new Map();
-    const landmarkEls = new Map();
+    const landmarkMarkers = new Map();
     const bubbleTimers = new Map();
 
     // DOM Elements
-    const rootStyle = document.documentElement.style;
     const loginScreen = document.getElementById("login-screen");
     const appEl = document.getElementById("app");
     const loginForm = document.getElementById("login-form");
     const loginError = document.getElementById("login-error");
     const currentUserLabel = document.getElementById("current-user-label");
-    const mapContainer = document.getElementById("map-container");
-    const mapImage = document.getElementById("map-image");
+    const mapEl = document.getElementById("map");
     const statusSelect = document.getElementById("status-select");
     const gpsBtn = document.getElementById("gps-btn");
+    const centerBtn = document.getElementById("center-btn");
     const toggleLayerBtn = document.getElementById("toggle-layer-btn");
     const toggleOnlineBtn = document.getElementById("toggle-online-btn");
     const toggleLandmarkBtn = document.getElementById("toggle-landmark-btn");
@@ -960,18 +801,52 @@
     const landmarkModal = document.getElementById("landmark-modal");
     const landmarkForm = document.getElementById("landmark-form");
     const lmCancel = document.getElementById("lm-cancel");
-    const btn3d = document.getElementById("btn-3d");
-    const btnRotLeft = document.getElementById("btn-rot-left");
-    const btnRotRight = document.getElementById("btn-rot-right");
     const btnZoomIn = document.getElementById("btn-zoom-in");
     const btnZoomOut = document.getElementById("btn-zoom-out");
 
-    function updateCamera() {
-      rootStyle.setProperty("--tilt", is3D ? "46deg" : "0deg");
-      rootStyle.setProperty("--rot", `${camRot}deg`);
-      rootStyle.setProperty("--scale", `${camScale}`);
-      btn3d.classList.toggle("active", is3D);
-      btn3d.textContent = is3D ? "3D" : "2D";
+    // Validasi apakah koordinat yang tersimpan adalah GPS asli (bukan % lama 0-100)
+    function isValidLatLng(lat, lng) {
+      return typeof lat === "number" && typeof lng === "number" && lat < -1 && lat > -12 && lng > 95 && lng < 142;
+    }
+
+    function initMap() {
+      if (map) return;
+
+      streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 20,
+        attribution: "&copy; OpenStreetMap"
+      });
+
+      satLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 20,
+        attribution: "&copy; Esri"
+      });
+
+      map = L.map("map", {
+        center: DEFAULT_CENTER,
+        zoom: 18,
+        minZoom: 13,
+        maxZoom: 20,
+        zoomControl: false,
+        touchZoom: true,      // Pinch zoom 2 jari di HP
+        scrollWheelZoom: true,
+        dragging: true,
+        layers: [streetLayer]
+      });
+
+      // Klik peta untuk mode "+ Titik"
+      map.on("click", (e) => {
+        if (!currentUser || !addPinMode) return;
+        pendingPinCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+        addPinMode = false;
+        addPinBtn.classList.remove("active");
+        mapEl.classList.remove("pin-mode");
+        hintBox.innerHTML = "Cubit 2 jari / scroll untuk zoom · Klik <b>+ Titik</b> untuk tandai lokasi";
+        landmarkModal.style.display = "flex";
+      });
+
+      btnZoomIn.addEventListener("click", () => map.zoomIn());
+      btnZoomOut.addEventListener("click", () => map.zoomOut());
     }
 
     function playPing() {
@@ -990,30 +865,25 @@
     }
 
     // ============================================================
-    // 4. REALTIME BROADCAST (NO DELAY) + DB PERSISTENCE
+    // 3. REALTIME BROADCAST (NO DELAY) + DB PERSISTENCE
     // ============================================================
     let lastDbSync = 0;
     function pushPositionNow(forceDb = false) {
       if (!currentUser) return;
+      // Simpan lng ke x, lat ke y agar kompatibel dengan tabel Supabase lama
       const payload = {
         nim: currentUser.nim,
         nama: currentUser.nama,
-        x: myPos.x,
-        y: myPos.y,
+        x: myLatLng.lng,
+        y: myLatLng.lat,
         status: myStatus,
         updated_at: new Date().toISOString()
       };
 
-      // Kirim instan via WebSocket Broadcast (0ms DB delay)
       if (liveChannel) {
-        liveChannel.send({
-          type: "broadcast",
-          event: "pos_update",
-          payload
-        });
+        liveChannel.send({ type: "broadcast", event: "pos_update", payload });
       }
 
-      // Simpan ke database untuk anggota yang baru buka web
       const now = Date.now();
       if (forceDb || now - lastDbSync > 1200) {
         lastDbSync = now;
@@ -1022,18 +892,8 @@
     }
 
     // ============================================================
-    // 5. LIVE GPS TRACKING (watchPosition)
+    // 4. LIVE GPS TRACKING (watchPosition)
     // ============================================================
-    function latLngToMapPercent(lat, lng) {
-      const x = ((lng - MAP_BOUNDS.west) / (MAP_BOUNDS.east - MAP_BOUNDS.west)) * 100;
-      const y = ((MAP_BOUNDS.north - lat) / (MAP_BOUNDS.north - MAP_BOUNDS.south)) * 100;
-      return {
-        x: Math.max(3, Math.min(97, x)),
-        y: Math.max(3, Math.min(97, y)),
-        inside: x >= 0 && x <= 100 && y >= 0 && y <= 100
-      };
-    }
-
     function startLiveGPS() {
       if (!("geolocation" in navigator)) {
         gpsBtn.textContent = "GPS Tidak Didukung";
@@ -1048,19 +908,21 @@
         (pos) => {
           gpsEnabled = true;
           const { latitude, longitude, accuracy } = pos.coords;
-          const mapped = latLngToMapPercent(latitude, longitude);
-          myPos = { x: mapped.x, y: mapped.y };
+          myLatLng = { lat: latitude, lng: longitude };
 
-          gpsBtn.className = mapped.inside ? "icon-btn gps-live" : "icon-btn gps-warn";
-          gpsBtn.textContent = mapped.inside
-            ? `GPS Live ±${Math.round(accuracy)}m`
-            : `GPS Luar Area`;
+          gpsBtn.className = "icon-btn gps-live";
+          gpsBtn.textContent = `GPS Live ±${Math.round(accuracy)}m`;
+
+          if (firstGpsFix && map) {
+            firstGpsFix = false;
+            map.setView([latitude, longitude], 19, { animate: true });
+          }
 
           renderMarker({
             nim: currentUser.nim,
             nama: currentUser.nama,
-            x: myPos.x,
-            y: myPos.y,
+            x: myLatLng.lng,
+            y: myLatLng.lat,
             status: myStatus
           });
           pushPositionNow();
@@ -1070,14 +932,10 @@
           gpsBtn.className = "icon-btn";
           gpsBtn.textContent = "Nyalakan GPS";
           if (err.code === 1) {
-            alert("Izin lokasi ditolak. Aktifkan izin lokasi di browser agar posisimu terlihat real-time oleh tim.");
+            alert("Izin lokasi ditolak. Aktifkan izin lokasi di browser agar posisimu terlihat real-time.");
           }
         },
-        {
-          enableHighAccuracy: true,
-          maximumAge: 0,
-          timeout: 10000
-        }
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
       );
     }
 
@@ -1096,89 +954,119 @@
       else startLiveGPS();
     });
 
-    // ============================================================
-    // 6. RENDERING MARKER, LANDMARK, & CHAT BUBBLE
-    // ============================================================
-    function renderMarker(user) {
-      usersState.set(user.nim, user);
-      let el = markers.get(user.nim);
-      const firstName = user.nama.split(" ")[0];
-      const dotColor = STATUS_COLORS[user.status] || "#10b981";
-
-      if (!el) {
-        el = document.createElement("div");
-        el.className = "marker" + (currentUser && user.nim === currentUser.nim ? " me" : "");
-        el.innerHTML = `
-          <div class="marker-label">
-            <span class="marker-status-dot"></span>
-            <span class="m-name">${firstName}</span>
-          </div>
-          <div class="marker-pin"></div>
-          <div class="pin-shadow"></div>
-        `;
-        mapContainer.appendChild(el);
-        markers.set(user.nim, el);
+    centerBtn.addEventListener("click", () => {
+      if (map && myLatLng) {
+        map.flyTo([myLatLng.lat, myLatLng.lng], 19, { duration: 0.6 });
       }
-      el.style.left = `${user.x}%`;
-      el.style.top = `${user.y}%`;
-      const dot = el.querySelector(".marker-status-dot");
-      if (dot) dot.style.background = dotColor;
-      if (user.status === "Butuh Bantuan") el.classList.add("sos-active");
-      else el.classList.remove("sos-active");
+    });
+
+    // ============================================================
+    // 5. RENDERING MARKER, LANDMARK, & CHAT BUBBLE
+    // ============================================================
+    function createUserIcon(user, bubbleText = "") {
+      const firstName = user.nama.split(" ")[0];
+      const isMe = currentUser && user.nim === currentUser.nim;
+      const isSos = user.status === "Butuh Bantuan";
+      const dotColor = STATUS_COLORS[user.status] || "#10b981";
+      const safeBubble = bubbleText ? `<div class="chat-bubble">${bubbleText.replace(/</g, "&lt;")}</div>` : "";
+
+      return L.divIcon({
+        className: "",
+        iconSize: [0, 0],
+        html: `
+          <div class="user-marker-wrap ${isMe ? "me" : ""} ${isSos ? "sos-active" : ""}">
+            ${safeBubble}
+            <div class="marker-label">
+              <span class="marker-status-dot" style="background:${dotColor}"></span>
+              <span>${firstName}</span>
+            </div>
+            <div class="marker-pin"></div>
+          </div>
+        `
+      });
+    }
+
+    function renderMarker(user) {
+      const lat = user.y;
+      const lng = user.x;
+      if (!isValidLatLng(lat, lng) || !map) return;
+
+      usersState.set(user.nim, user);
+      const existing = markers.get(user.nim);
+      const activeBubble = bubbleTimers.get(user.nim)?.text || "";
+
+      if (existing) {
+        existing.setLatLng([lat, lng]);
+        existing.setIcon(createUserIcon(user, activeBubble));
+      } else {
+        const m = L.marker([lat, lng], {
+          icon: createUserIcon(user, activeBubble),
+          zIndexOffset: currentUser && user.nim === currentUser.nim ? 1000 : 500
+        }).addTo(map);
+        markers.set(user.nim, m);
+      }
       updateOnlineUI();
     }
 
     function renderLandmark(lm) {
+      const lat = lm.y;
+      const lng = lm.x;
+      if (!isValidLatLng(lat, lng) || !map) return;
+
       landmarksState.set(lm.id, lm);
-      let el = landmarkEls.get(lm.id);
-      if (!el) {
-        el = document.createElement("div");
-        let catClass = "";
-        if (lm.category === "Basecamp" || lm.title.toLowerCase().includes("basecamp")) catClass = "cat-basecamp";
-        else if (lm.category === "Rumah Pak RT" || lm.title.toLowerCase().includes("pak rt")) catClass = "cat-pak-rt";
-        else if (lm.category === "Rumah Ibu Kader" || lm.title.toLowerCase().includes("ibu kader")) catClass = "cat-ibu-kader";
-        el.className = `landmark-pin ${catClass}`.trim();
-        el.title = `${lm.title} (${lm.category}) - ${lm.note || "-"}`;
-        el.innerHTML = `
-          <div class="landmark-tag">${lm.title}</div>
-          <div class="landmark-dot"></div>
-          <div class="landmark-stem"></div>
-          <div class="pin-shadow"></div>
-        `;
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          alert(`${lm.title}\nKategori: ${lm.category}\nCatatan: ${lm.note || "-"}\nDitandai oleh: ${lm.created_by}`);
-        });
-        mapContainer.appendChild(el);
-        landmarkEls.set(lm.id, el);
+      if (landmarkMarkers.has(lm.id)) {
+        landmarkMarkers.get(lm.id).setLatLng([lat, lng]);
+        return;
       }
-      el.style.left = `${lm.x}%`;
-      el.style.top = `${lm.y}%`;
+
+      let catClass = "";
+      if (lm.category === "Basecamp" || lm.title.toLowerCase().includes("basecamp")) catClass = "cat-basecamp";
+      else if (lm.category === "Rumah Pak RT" || lm.title.toLowerCase().includes("pak rt")) catClass = "cat-pak-rt";
+      else if (lm.category === "Rumah Ibu Kader" || lm.title.toLowerCase().includes("ibu kader")) catClass = "cat-ibu-kader";
+
+      const icon = L.divIcon({
+        className: "",
+        iconSize: [0, 0],
+        html: `
+          <div class="landmark-wrap ${catClass}">
+            <div class="landmark-tag">${lm.title}</div>
+            <div class="landmark-dot"></div>
+          </div>
+        `
+      });
+
+      const m = L.marker([lat, lng], { icon, zIndexOffset: 200 }).addTo(map);
+      m.on("click", () => {
+        alert(`${lm.title}\nKategori: ${lm.category}\nCatatan: ${lm.note || "-"}\nDitandai oleh: ${lm.created_by}`);
+      });
+      landmarkMarkers.set(lm.id, m);
       updateLandmarkUI();
     }
 
     function removeLandmarkEl(id) {
       landmarksState.delete(id);
-      const el = landmarkEls.get(id);
-      if (el) el.remove();
-      landmarkEls.delete(id);
+      const m = landmarkMarkers.get(id);
+      if (m && map) map.removeLayer(m);
+      landmarkMarkers.delete(id);
       updateLandmarkUI();
     }
 
     function showSpeechBubble(nim, text) {
+      const user = usersState.get(nim);
       const marker = markers.get(nim);
-      if (!marker) return;
-      let bubble = marker.querySelector(".chat-bubble");
-      if (!bubble) {
-        bubble = document.createElement("div");
-        bubble.className = "chat-bubble";
-        marker.insertBefore(bubble, marker.firstChild);
-      }
-      bubble.textContent = text;
-      clearTimeout(bubbleTimers.get(nim));
-      bubbleTimers.set(nim, setTimeout(() => {
-        if (bubble.parentNode) bubble.remove();
-      }, 10000));
+      if (!user || !marker) return;
+
+      if (bubbleTimers.has(nim)) clearTimeout(bubbleTimers.get(nim).timer);
+      marker.setIcon(createUserIcon(user, text));
+
+      const timer = setTimeout(() => {
+        bubbleTimers.delete(nim);
+        const latestUser = usersState.get(nim);
+        if (latestUser && markers.get(nim)) {
+          markers.get(nim).setIcon(createUserIcon(latestUser, ""));
+        }
+      }, 10000);
+      bubbleTimers.set(nim, { timer, text });
     }
 
     function updateOnlineUI() {
@@ -1192,10 +1080,23 @@
               <div style="font-weight:700;">${u.nama}</div>
               <div class="list-sub">${u.nim} · ${u.status || "Di Posko"}</div>
             </div>
-            <button class="mini-btn" data-tag="${firstName}">@</button>
+            <div style="display:flex;gap:4px;">
+              <button class="mini-btn" data-fly="${u.nim}">Lihat</button>
+              <button class="mini-btn" data-tag="${firstName}">@</button>
+            </div>
           </div>
         `;
       }).join("");
+
+      onlineList.querySelectorAll("[data-fly]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const u = usersState.get(btn.dataset.fly);
+          if (u && isValidLatLng(u.y, u.x)) {
+            map.flyTo([u.y, u.x], 19, { duration: 0.6 });
+            onlinePanel.style.display = "none";
+          }
+        });
+      });
 
       onlineList.querySelectorAll("[data-tag]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1257,8 +1158,8 @@
         nim: currentUser.nim,
         nama: currentUser.nama,
         message: clean,
-        x: myPos.x,
-        y: myPos.y,
+        x: myLatLng.lng,
+        y: myLatLng.lat,
         is_sos: isSos,
         created_at: new Date().toISOString()
       };
@@ -1278,14 +1179,6 @@
       });
     }
 
-    function moveBy(dx, dy) {
-      if (!currentUser) return;
-      myPos.x = Math.max(3, Math.min(97, myPos.x + dx));
-      myPos.y = Math.max(3, Math.min(97, myPos.y + dy));
-      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
-      pushPositionNow();
-    }
-
     async function loadInitialData() {
       const [{ data: posData }, { data: lmData }, { data: msgData }] = await Promise.all([
         supabaseClient.from("map_positions").select("*"),
@@ -1295,8 +1188,8 @@
 
       if (posData) {
         posData.forEach(row => {
-          if (currentUser && row.nim === currentUser.nim) {
-            myPos = { x: row.x, y: row.y };
+          if (currentUser && row.nim === currentUser.nim && isValidLatLng(row.y, row.x)) {
+            myLatLng = { lat: row.y, lng: row.x };
             myStatus = row.status || "Di Posko";
             statusSelect.value = myStatus;
           }
@@ -1346,14 +1239,6 @@
     }
     function closeChat() { chatOpen = false; chatPanel.style.display = "none"; }
 
-    // Camera Controls
-    btn3d.addEventListener("click", () => { is3D = !is3D; updateCamera(); });
-    btnRotLeft.addEventListener("click", () => { camRot -= 15; updateCamera(); });
-    btnRotRight.addEventListener("click", () => { camRot += 15; updateCamera(); });
-    btnZoomIn.addEventListener("click", () => { camScale = Math.min(1.8, +(camScale + 0.15).toFixed(2)); updateCamera(); });
-    btnZoomOut.addEventListener("click", () => { camScale = Math.max(0.7, +(camScale - 0.15).toFixed(2)); updateCamera(); });
-    updateCamera();
-
     // Login
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1370,11 +1255,13 @@
       loginScreen.style.display = "none";
       appEl.style.display = "block";
 
+      initMap();
+      setTimeout(() => map.invalidateSize(), 100);
       await loadInitialData();
-      renderMarker({ nim, nama, x: myPos.x, y: myPos.y, status: myStatus });
+      renderMarker({ nim, nama, x: myLatLng.lng, y: myLatLng.lat, status: myStatus });
       subscribeRealtime();
       pushPositionNow(true);
-      startLiveGPS(); // Otomatis nyalakan GPS realtime begitu login
+      startLiveGPS();
     });
 
     window.addEventListener("DOMContentLoaded", () => {
@@ -1387,46 +1274,17 @@
 
     statusSelect.addEventListener("change", () => {
       myStatus = statusSelect.value;
-      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
-      pushPositionNow(true);
-    });
-
-    mapContainer.addEventListener("click", (e) => {
-      if (!currentUser) return;
-      const w = mapContainer.clientWidth;
-      const h = mapContainer.clientHeight;
-      let x = (e.offsetX / w) * 100;
-      let y = (e.offsetY / h) * 100;
-      if (e.target !== mapContainer) {
-        const rect = mapContainer.getBoundingClientRect();
-        x = ((e.clientX - rect.left) / rect.width) * 100;
-        y = ((e.clientY - rect.top) / rect.height) * 100;
-      }
-      x = Math.max(3, Math.min(97, x));
-      y = Math.max(3, Math.min(97, y));
-
-      if (addPinMode) {
-        pendingPinCoords = { x, y };
-        addPinMode = false;
-        addPinBtn.classList.remove("active");
-        mapContainer.classList.remove("pin-mode");
-        hintBox.innerHTML = "GPS aktif otomatis · Bisa geser manual pakai klik / <b>WASD</b>";
-        landmarkModal.style.display = "flex";
-        return;
-      }
-
-      myPos = { x, y };
-      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myLatLng.lng, y: myLatLng.lat, status: myStatus });
       pushPositionNow(true);
     });
 
     addPinBtn.addEventListener("click", () => {
       addPinMode = !addPinMode;
       addPinBtn.classList.toggle("active", addPinMode);
-      mapContainer.classList.toggle("pin-mode", addPinMode);
+      mapEl.classList.toggle("pin-mode", addPinMode);
       hintBox.innerHTML = addPinMode
-        ? "<b>Mode Tandai:</b> Klik lokasi rumah warga di peta sekarang."
-        : "GPS aktif otomatis · Bisa geser manual pakai klik / <b>WASD</b>";
+        ? "<b>Mode Tandai:</b> Ketuk lokasi rumah warga di peta sekarang."
+        : "Cubit 2 jari / scroll untuk zoom · Klik <b>+ Titik</b> untuk tandai lokasi";
     });
 
     lmCancel.addEventListener("click", () => { landmarkModal.style.display = "none"; });
@@ -1439,8 +1297,8 @@
       const note = document.getElementById("lm-note").value.trim();
       await supabaseClient.from("map_landmarks").insert({
         title, category, note,
-        x: pendingPinCoords.x,
-        y: pendingPinCoords.y,
+        x: pendingPinCoords.lng,
+        y: pendingPinCoords.lat,
         created_by: currentUser.nama.split(" ")[0]
       });
       landmarkForm.reset();
@@ -1452,15 +1310,15 @@
       if (!confirm("Kirim sinyal SOS Butuh Bantuan ke seluruh tim di titik posisi Anda?")) return;
       myStatus = "Butuh Bantuan";
       statusSelect.value = myStatus;
-      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myLatLng.lng, y: myLatLng.lat, status: myStatus });
       pushPositionNow(true);
       await sendMessage("Butuh bantuan segera di titik lokasi saya!", true);
       openChat();
     });
 
     exportCsvBtn.addEventListener("click", () => {
-      const rows = [["Judul", "Kategori", "Catatan", "X", "Y", "Dibuat Oleh"]];
-      landmarksState.forEach(lm => rows.push([lm.title, lm.category, lm.note, lm.x.toFixed(1), lm.y.toFixed(1), lm.created_by]));
+      const rows = [["Judul", "Kategori", "Catatan", "Longitude", "Latitude", "Dibuat Oleh"]];
+      landmarksState.forEach(lm => rows.push([lm.title, lm.category, lm.note, lm.x, lm.y, lm.created_by]));
       const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -1469,27 +1327,6 @@
       a.download = "rekap-titik-kkn-joyontakan.csv";
       a.click();
       URL.revokeObjectURL(url);
-    });
-
-    window.addEventListener("keydown", (e) => {
-      if (!currentUser || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
-      const step = 2.5;
-      switch (e.key.toLowerCase()) {
-        case "arrowup": case "w": moveBy(0, -step); break;
-        case "arrowdown": case "s": moveBy(0, step); break;
-        case "arrowleft": case "a": moveBy(-step, 0); break;
-        case "arrowright": case "d": moveBy(step, 0); break;
-      }
-    });
-
-    document.querySelectorAll(".dpad button").forEach(btn => {
-      btn.addEventListener("click", () => {
-        const step = 3.5;
-        if (btn.dataset.dir === "up") moveBy(0, -step);
-        if (btn.dataset.dir === "down") moveBy(0, step);
-        if (btn.dataset.dir === "left") moveBy(-step, 0);
-        if (btn.dataset.dir === "right") moveBy(step, 0);
-      });
     });
 
     chatForm.addEventListener("submit", async (e) => {
@@ -1505,11 +1342,20 @@
 
     toggleChatBtn.addEventListener("click", () => chatOpen ? closeChat() : openChat());
     closeChatBtn.addEventListener("click", closeChat);
+
     toggleLayerBtn.addEventListener("click", () => {
       isSatellite = !isSatellite;
-      mapImage.src = isSatellite ? "assets/map-satellite.jpg" : "assets/map-normal.jpg";
-      toggleLayerBtn.textContent = isSatellite ? "Denah" : "Satelit";
+      if (isSatellite) {
+        map.removeLayer(streetLayer);
+        map.addLayer(satLayer);
+        toggleLayerBtn.textContent = "Peta";
+      } else {
+        map.removeLayer(satLayer);
+        map.addLayer(streetLayer);
+        toggleLayerBtn.textContent = "Satelit";
+      }
     });
+
     toggleOnlineBtn.addEventListener("click", () => {
       landmarkPanel.style.display = "none";
       closeChat();
