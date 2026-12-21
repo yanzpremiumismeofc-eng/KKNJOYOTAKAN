@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Denah Live KKN Joyontakan</title>
+  <title>Denah Live 3D — KKN Joyontakan</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: rgba(255, 255, 255, 0.94);
-      --border: rgba(15, 23, 42, 0.14);
+      --bg: #0b1220;
+      --glass: rgba(255, 255, 255, 0.88);
+      --glass-dark: rgba(15, 23, 42, 0.82);
+      --border: rgba(255, 255, 255, 0.35);
+      --border-dark: rgba(15, 23, 42, 0.14);
       --text: #0f172a;
       --muted: #475569;
       --primary: #2563eb;
@@ -17,54 +19,84 @@
       --accent: #10b981;
       --warn: #f59e0b;
       --danger: #dc2626;
+      --basecamp: #ef4444;
+      --pakrt: #22c55e;
+      --ibukader: #2563eb;
+      --tilt: 46deg;
+      --rot: 0deg;
+      --scale: 1;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 20%, #1e293b 0%, #0b1220 75%);
       color: var(--text);
       overflow: hidden;
       height: 100dvh;
       width: 100vw;
     }
 
-    /* Login Overlay */
+    /* ==================== LOGIN OVERLAY ==================== */
     #login-screen {
       position: fixed;
       inset: 0;
-      z-index: 200;
+      z-index: 300;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      background: radial-gradient(circle at 50% 25%, #1e293b 0%, #090f1d 100%);
       padding: 16px;
     }
 
     .login-card {
       width: 100%;
       max-width: 390px;
-      background: var(--surface);
-      backdrop-filter: blur(18px);
-      border: 1px solid rgba(255,255,255,0.45);
-      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 24px;
       padding: 28px 24px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+      box-shadow: 0 28px 65px rgba(0, 0, 0, 0.45);
     }
 
-    .login-card h1 { font-size: 1.35rem; font-weight: 800; margin-bottom: 6px; }
+    .login-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: rgba(37, 99, 235, 0.1);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .login-card h1 { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; color: var(--text); }
     .login-card p { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; line-height: 1.45; }
     .field { margin-bottom: 14px; }
-    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
     .field input, .field select, .field textarea {
       width: 100%;
       padding: 11px 13px;
       border-radius: 12px;
       border: 1px solid #cbd5e1;
-      font-size: 0.92rem;
+      font-size: 0.94rem;
       outline: none;
       background: #fff;
       font-family: inherit;
+      color: var(--text);
     }
     .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); }
     .btn-primary {
@@ -77,47 +109,57 @@
       font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.15s;
+      transition: background 0.15s, transform 0.1s;
     }
     .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:active { transform: scale(0.98); }
     #login-error { margin-top: 12px; font-size: 0.84rem; color: var(--danger); min-height: 18px; font-weight: 600; }
 
-    /* Main Workspace */
+    /* ==================== WORKSPACE ==================== */
     #app {
       position: relative;
       width: 100%;
-      height: 100%;
+      height: 100dvh;
       display: none;
-      flex-direction: column;
+      overflow: hidden;
     }
 
+    /* Top Header — Desktop & Mobile Adaptive */
     .topbar {
-      position: absolute;
+      position: fixed;
       top: 12px;
       left: 12px;
       right: 12px;
-      z-index: 30;
+      z-index: 40;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
       pointer-events: none;
     }
 
-    .glass-pill {
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       pointer-events: auto;
-      background: var(--surface);
-      backdrop-filter: blur(14px);
+      min-width: 0;
+    }
+
+    .glass-pill {
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 7px 13px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 0.82rem;
       font-weight: 700;
+      white-space: nowrap;
     }
 
     .status-dot {
@@ -125,109 +167,199 @@
       height: 9px;
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 0 3px rgba(16,185,129,0.25);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+      flex-shrink: 0;
     }
 
-    .toolbar-actions {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      pointer-events: auto;
-    }
-
-    .icon-btn {
-      pointer-events: auto;
-      background: var(--surface);
+    .status-select {
+      background: var(--glass);
       backdrop-filter: blur(14px);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 7px 12px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--text);
-      cursor: pointer;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-      transition: transform 0.1s, background 0.15s;
-    }
-    .icon-btn:hover { background: #fff; }
-    .icon-btn:active { transform: scale(0.96); }
-    .icon-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .icon-btn.badge { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .icon-btn.sos { background: var(--danger); color: #fff; border-color: var(--danger); }
-
-    /* Status Selector Bar */
-    .status-bar {
-      position: absolute;
-      top: 56px;
-      left: 12px;
-      z-index: 25;
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      pointer-events: none;
-    }
-    .status-select {
-      pointer-events: auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 0.76rem;
+      padding: 7px 11px;
+      font-size: 0.78rem;
       font-weight: 700;
       color: var(--text);
       outline: none;
       cursor: pointer;
-      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     }
 
-    /* Map Viewport */
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      overflow-x: auto;
+      max-width: 100%;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .toolbar-actions::-webkit-scrollbar { display: none; }
+
+    .icon-btn {
+      flex: 0 0 auto;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      transition: transform 0.1s, background 0.15s;
+      white-space: nowrap;
+    }
+    .icon-btn:hover { background: #fff; }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .icon-btn.badge { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .icon-btn.sos { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    /* ==================== 3D MAP STAGE ==================== */
     #map-viewport {
-      flex: 1;
+      position: absolute;
+      inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 12px;
-      background: #0f172a;
+      perspective: 1250px;
+      perspective-origin: 50% 44%;
       overflow: hidden;
+      padding: 72px 16px 104px;
       touch-action: none;
+    }
+
+    /* Soft ambient grid behind the 3D slab */
+    #map-viewport::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+    }
+
+    #map-stage {
+      position: relative;
+      height: min(68dvh, 520px);
+      max-height: 100%;
+      max-width: min(92vw, 460px);
+      aspect-ratio: 382 / 438;
+      transform-style: preserve-3d;
+      transform: scale(var(--scale)) rotateX(var(--tilt)) rotateZ(var(--rot));
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 3D Slab Shadow underneath */
+    #map-stage::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.55);
+      filter: blur(24px);
+      transform: translateZ(-28px);
+      pointer-events: none;
+    }
+
+    /* 3D Slab Thickness (Edge) */
+    #map-stage::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      transform: translateZ(-12px);
+      box-shadow: 0 12px 0 #090f1d;
+      pointer-events: none;
     }
 
     #map-container {
       position: relative;
-      height: calc(100dvh - 24px);
-      max-width: 100%;
-      aspect-ratio: 382 / 438;
+      width: 100%;
+      height: 100%;
       border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 20px 55px rgba(0,0,0,0.55);
-      background: #1e293b;
+      overflow: visible;
+      transform-style: preserve-3d;
       cursor: crosshair;
       user-select: none;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background: #1e293b;
     }
 
-    #map-container.pin-mode { cursor: cell; outline: 3px solid var(--accent); }
-    #map-image { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    #map-container.pin-mode {
+      cursor: cell;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35);
+    }
 
-    /* Landmark Pins */
-    .landmark-pin {
+    #map-image-wrap {
       position: absolute;
-      transform: translate(-50%, -100%);
+      inset: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #map-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Billboard pins stand upright in 3D mode */
+    .landmark-pin,
+    .marker {
+      position: absolute;
+      transform-style: preserve-3d;
+      transform-origin: center bottom;
+      transform: translate(-50%, -100%) rotateZ(calc(var(--rot) * -1)) rotateX(calc(var(--tilt) * -1)) translateZ(4px);
+      transition: left 0.18s linear, top 0.18s linear, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       display: flex;
       flex-direction: column;
       align-items: center;
-      z-index: 6;
-      cursor: pointer;
     }
+
+    /* Ground shadow under upright 3D pin */
+    .pin-shadow {
+      position: absolute;
+      bottom: -3px;
+      left: 50%;
+      width: 14px;
+      height: 6px;
+      background: rgba(0, 0, 0, 0.38);
+      border-radius: 50%;
+      transform: translateX(-50%);
+      filter: blur(2px);
+      pointer-events: none;
+    }
+
+    .landmark-pin { z-index: 8; cursor: pointer; }
     .landmark-tag {
-      background: rgba(15, 23, 42, 0.85);
-      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
       font-size: 10px;
       font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 6px;
+      padding: 2px 7px;
+      border-radius: 7px;
       white-space: nowrap;
-      margin-bottom: 2px;
-      border: 1px solid rgba(255,255,255,0.2);
+      margin-bottom: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+    .landmark-stem {
+      width: 2.5px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
     }
     .landmark-dot {
       width: 12px;
@@ -235,49 +367,40 @@
       border-radius: 50%;
       background: #64748b;
       border: 2.5px solid #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
     }
-    .landmark-pin.cat-basecamp .landmark-dot { background: #ef4444; width: 15px; height: 15px; }
-    .landmark-pin.cat-basecamp .landmark-tag { background: rgba(185, 28, 28, 0.94); border-color: #fca5a5; }
-    .landmark-pin.cat-pak-rt .landmark-dot { background: #22c55e; width: 15px; height: 15px; }
-    .landmark-pin.cat-pak-rt .landmark-tag { background: rgba(21, 128, 61, 0.94); border-color: #86efac; }
-    .landmark-pin.cat-ibu-kader .landmark-dot { background: #2563eb; width: 15px; height: 15px; }
-    .landmark-pin.cat-ibu-kader .landmark-tag { background: rgba(29, 78, 216, 0.94); border-color: #93c5fd; }
+    .landmark-pin.cat-basecamp .landmark-dot { background: var(--basecamp); width: 15px; height: 15px; }
+    .landmark-pin.cat-basecamp .landmark-tag { background: rgba(185, 28, 28, 0.95); border-color: #fca5a5; }
+    .landmark-pin.cat-pak-rt .landmark-dot { background: var(--pakrt); width: 15px; height: 15px; }
+    .landmark-pin.cat-pak-rt .landmark-tag { background: rgba(21, 128, 61, 0.95); border-color: #86efac; }
+    .landmark-pin.cat-ibu-kader .landmark-dot { background: var(--ibukader); width: 15px; height: 15px; }
+    .landmark-pin.cat-ibu-kader .landmark-tag { background: rgba(29, 78, 216, 0.95); border-color: #93c5fd; }
 
     /* User Markers */
-    .marker {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      pointer-events: none;
-      transition: left 0.16s linear, top 0.16s linear;
-      z-index: 10;
-    }
-    .marker.me { z-index: 16; }
+    .marker { z-index: 12; pointer-events: none; }
+    .marker.me { z-index: 18; }
     .marker.sos-active .marker-pin {
       background: var(--danger) !important;
       animation: pulseSos 0.8s infinite;
     }
 
     @keyframes pulseSos {
-      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.8); }
       70% { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); }
       100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
     }
 
     .chat-bubble {
-      max-width: 160px;
+      max-width: 165px;
       background: #fff;
       color: #0f172a;
       font-size: 11px;
       line-height: 1.3;
-      padding: 5px 8px;
+      padding: 5px 9px;
       border-radius: 10px;
       margin-bottom: 4px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
-      border: 1px solid rgba(15,23,42,0.12);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(15, 23, 42, 0.12);
       text-align: center;
       word-wrap: break-word;
       animation: popIn 0.2s ease-out;
@@ -288,15 +411,15 @@
     }
 
     .marker-label {
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #fff;
       font-size: 11px;
       font-weight: 700;
-      padding: 2px 7px;
+      padding: 2px 8px;
       border-radius: 999px;
       white-space: nowrap;
       margin-bottom: 3px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
       display: flex;
       align-items: center;
       gap: 4px;
@@ -310,34 +433,107 @@
       border-radius: 50%;
       background: var(--warn);
       border: 2.5px solid #fff;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
     }
     .marker.me .marker-pin {
       width: 20px;
       height: 20px;
       background: var(--primary);
-      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.3), 0 3px 10px rgba(0,0,0,0.4);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(0, 0, 0, 0.45);
     }
 
-    /* Panels */
+    /* ==================== 3D CAMERA CONTROLS (BOTTOM LEFT) ==================== */
+    .cam-controls {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 35;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .cam-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .cam-btn {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+    }
+    .cam-btn:hover { background: #fff; }
+    .cam-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .hint-box {
+      background: var(--glass-dark);
+      color: #e2e8f0;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.72rem;
+      max-width: 230px;
+      line-height: 1.35;
+    }
+
+    /* ==================== D-PAD (BOTTOM RIGHT) ==================== */
+    .dpad {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 35;
+      display: grid;
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(2, 42px);
+      gap: 6px;
+    }
+    .dpad button {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      touch-action: manipulation;
+    }
+    .dpad button:active { background: #dbeafe; }
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+
+    /* ==================== PANELS (TIM / TITIK / CHAT) ==================== */
     .side-panel {
-      position: absolute;
-      top: 96px;
+      position: fixed;
+      top: 62px;
       left: 12px;
-      width: min(280px, calc(100vw - 24px));
-      max-height: calc(100dvh - 190px);
+      width: min(290px, calc(100vw - 24px));
+      max-height: calc(100dvh - 180px);
       overflow-y: auto;
-      background: var(--surface);
-      backdrop-filter: blur(16px);
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 12px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.28);
-      z-index: 35;
+      padding: 13px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+      z-index: 50;
       display: none;
     }
     .side-panel h3 {
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
@@ -346,12 +542,11 @@
     .list-item {
       font-size: 0.8rem;
       padding: 8px 6px;
-      border-bottom: 1px solid rgba(15,23,42,0.08);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 6px;
-      border-radius: 8px;
     }
     .list-item:last-child { border-bottom: none; }
     .list-sub { font-size: 0.71rem; color: var(--muted); }
@@ -360,46 +555,46 @@
       background: #fff;
       color: var(--text);
       border-radius: 8px;
-      padding: 3px 7px;
-      font-size: 0.7rem;
+      padding: 4px 8px;
+      font-size: 0.72rem;
       font-weight: 700;
       cursor: pointer;
     }
     .mini-btn:hover { border-color: var(--primary); color: var(--primary); }
     .mini-btn.del:hover { border-color: var(--danger); color: var(--danger); }
 
-    /* Chat Panel */
     #chat-panel {
-      position: absolute;
-      top: 58px;
+      position: fixed;
+      top: 62px;
       right: 12px;
-      bottom: 108px;
-      width: min(330px, calc(100vw - 24px));
-      background: var(--surface);
-      backdrop-filter: blur(16px);
+      bottom: 112px;
+      width: min(335px, calc(100vw - 24px));
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border);
       border-radius: 18px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.32);
-      z-index: 36;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+      z-index: 55;
       display: none;
       flex-direction: column;
       overflow: hidden;
     }
     .chat-header {
       padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-dark);
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.9rem;
-      font-weight: 700;
+      font-weight: 800;
     }
     .quick-chips {
       display: flex;
       gap: 6px;
       padding: 8px 10px;
       overflow-x: auto;
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid var(--border-dark);
       scrollbar-width: none;
     }
     .quick-chips::-webkit-scrollbar { display: none; }
@@ -415,7 +610,6 @@
       cursor: pointer;
     }
     .chip:hover { border-color: var(--primary); color: var(--primary); }
-
     #chat-messages {
       flex: 1;
       overflow-y: auto;
@@ -449,7 +643,7 @@
       display: flex;
       gap: 6px;
       padding: 10px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--border-dark);
       background: #fff;
     }
     .chat-form input {
@@ -465,67 +659,19 @@
       background: var(--primary);
       color: #fff;
       border-radius: 10px;
-      padding: 0 12px;
+      padding: 0 14px;
       font-weight: 700;
       font-size: 0.82rem;
       cursor: pointer;
     }
 
-    /* Bottom Bar */
-    .bottom-bar {
-      position: absolute;
-      bottom: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 25;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      pointer-events: none;
-    }
-    .hint-box {
-      pointer-events: auto;
-      background: var(--surface);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 12px;
-      font-size: 0.76rem;
-      color: var(--muted);
-      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
-      max-width: 240px;
-    }
-    .dpad {
-      pointer-events: auto;
-      display: grid;
-      grid-template-columns: repeat(3, 40px);
-      grid-template-rows: repeat(2, 40px);
-      gap: 6px;
-    }
-    .dpad button {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface);
-      backdrop-filter: blur(10px);
-      color: var(--text);
-      font-weight: 700;
-      font-size: 1rem;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
-      touch-action: manipulation;
-    }
-    .dpad button:active { background: #dbeafe; }
-    .dpad .up { grid-column: 2; grid-row: 1; }
-    .dpad .left { grid-column: 1; grid-row: 2; }
-    .dpad .down { grid-column: 2; grid-row: 2; }
-    .dpad .right { grid-column: 3; grid-row: 2; }
-
-    /* Modal Tambah Titik */
+    /* ==================== MODAL TAMBAH TITIK ==================== */
     #landmark-modal {
       position: fixed;
       inset: 0;
-      z-index: 150;
-      background: rgba(15, 23, 42, 0.55);
+      z-index: 250;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -533,11 +679,11 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 340px;
+      max-width: 350px;
       background: #fff;
-      border-radius: 18px;
+      border-radius: 20px;
       padding: 20px;
-      box-shadow: 0 24px 50px rgba(0,0,0,0.4);
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.45);
     }
     .modal-card h3 { font-size: 1.05rem; margin-bottom: 12px; }
     .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -550,6 +696,77 @@
       font-weight: 700;
       cursor: pointer;
     }
+
+    /* ==================== RESPONSIVE: HP (MOBILE) ==================== */
+    @media (max-width: 768px) {
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+      }
+      .topbar-left {
+        justify-content: space-between;
+      }
+      .glass-pill {
+        padding: 6px 11px;
+        font-size: 0.78rem;
+      }
+      .status-select {
+        padding: 6px 9px;
+        font-size: 0.74rem;
+      }
+      .toolbar-actions {
+        justify-content: flex-start;
+      }
+      .icon-btn {
+        padding: 6px 10px;
+        font-size: 0.75rem;
+      }
+      #map-viewport {
+        padding: 96px 10px 118px;
+      }
+      #map-stage {
+        height: auto;
+        width: 88vw;
+        max-height: 58dvh;
+      }
+      .hint-box { display: none; }
+      .cam-controls {
+        bottom: 10px;
+        left: 10px;
+      }
+      .cam-btn {
+        padding: 6px 9px;
+        font-size: 0.72rem;
+      }
+      .dpad {
+        bottom: 10px;
+        right: 10px;
+        grid-template-columns: repeat(3, 38px);
+        grid-template-rows: repeat(2, 38px);
+        gap: 5px;
+      }
+      .side-panel {
+        top: auto;
+        bottom: 112px;
+        left: 10px;
+        right: 10px;
+        width: auto;
+        max-height: 52dvh;
+      }
+      #chat-panel {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 62dvh;
+        border-radius: 20px 20px 0 0;
+      }
+    }
   </style>
 </head>
 <body>
@@ -557,20 +774,21 @@
   <!-- LOGIN SCREEN -->
   <div id="login-screen">
     <div class="login-card">
-      <h1>Denah Live KKN Joyontakan</h1>
-      <p>Masuk menggunakan NIM terdaftar untuk memantau posisi tim, menandai rumah warga, dan berkomunikasi langsung.</p>
+      <div class="login-badge">3D Live Map · KKN</div>
+      <h1>Denah Live Joyontakan</h1>
+      <p>Masuk menggunakan NIM terdaftar untuk memantau posisi tim secara 3D, menandai rumah warga, dan berkomunikasi langsung.</p>
       <form id="login-form">
         <div class="field">
-          <label for="nim-input">NIM</label>
+          <label for="nim-input">NIM Anggota</label>
           <input id="nim-input" type="text" placeholder="Contoh: 02313109" inputmode="numeric" required />
         </div>
-        <button class="btn-primary" type="submit">Masuk ke Denah</button>
+        <button class="btn-primary" type="submit">Masuk ke Denah 3D</button>
         <div id="login-error"></div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL TAMBAH TITIK LOKASI -->
+  <!-- MODAL TAMBAH TITIK -->
   <div id="landmark-modal">
     <div class="modal-card">
       <h3>Tandai Lokasi / Rumah Warga</h3>
@@ -587,7 +805,6 @@
             <option value="Rumah Ibu Kader">Rumah Ibu Kader (Biru)</option>
             <option value="Rumah Warga">Rumah Warga</option>
             <option value="Titik Kumpul">Titik Kumpul</option>
-            <option value="Posko">Posko</option>
             <option value="Area Kegiatan">Area Kegiatan</option>
             <option value="Patokan">Patokan</option>
           </select>
@@ -607,9 +824,19 @@
   <!-- MAIN APP -->
   <div id="app">
     <div class="topbar">
-      <div class="glass-pill">
-        <span class="status-dot"></span>
-        <span id="current-user-label">Memuat...</span>
+      <div class="topbar-left">
+        <div class="glass-pill">
+          <span class="status-dot"></span>
+          <span id="current-user-label">Memuat...</span>
+        </div>
+        <select id="status-select" class="status-select" title="Status aktivitas saat ini">
+          <option value="Di Posko">Di Posko</option>
+          <option value="OTW">OTW</option>
+          <option value="Di Rumah Warga">Di Rumah Warga</option>
+          <option value="Survei">Survei</option>
+          <option value="Istirahat">Istirahat</option>
+          <option value="Butuh Bantuan">Butuh Bantuan</option>
+        </select>
       </div>
       <div class="toolbar-actions">
         <button class="icon-btn" id="toggle-online-btn">Tim (0)</button>
@@ -620,17 +847,6 @@
         <button class="icon-btn" id="toggle-layer-btn">Satelit</button>
         <button class="icon-btn" id="logout-btn">Keluar</button>
       </div>
-    </div>
-
-    <div class="status-bar">
-      <select id="status-select" class="status-select" title="Status aktivitas saat ini">
-        <option value="Di Posko">Status: Di Posko</option>
-        <option value="OTW">Status: OTW</option>
-        <option value="Di Rumah Warga">Status: Di Rumah Warga</option>
-        <option value="Survei">Status: Survei</option>
-        <option value="Istirahat">Status: Istirahat</option>
-        <option value="Butuh Bantuan">Status: Butuh Bantuan</option>
-      </select>
     </div>
 
     <!-- PANEL TIM -->
@@ -657,8 +873,8 @@
       <div class="quick-chips">
         <button class="chip" data-msg="OTW ke rumah warga">OTW warga</button>
         <button class="chip" data-msg="Sudah di rumah warga">Di rumah warga</button>
-        <button class="chip" data-msg="Sedang di posko">Di posko</button>
-        <button class="chip" data-msg="Selesai, otw balik posko">Balik posko</button>
+        <button class="chip" data-msg="Sedang di Basecamp">Di Basecamp</button>
+        <button class="chip" data-msg="Selesai, otw balik Basecamp">Balik Basecamp</button>
         <button class="chip" data-msg="Minta tolong merapat ke titik saya">Merapat</button>
       </div>
       <div id="chat-messages"></div>
@@ -668,28 +884,43 @@
       </form>
     </div>
 
+    <!-- 3D MAP STAGE -->
     <div id="map-viewport">
-      <div id="map-container" title="Klik area peta untuk berjalan ke sana">
-        <img id="map-image" src="assets/map-normal.jpg" alt="Denah Joyontakan" />
+      <div id="map-stage">
+        <div id="map-container" title="Klik area peta untuk berjalan ke sana">
+          <div id="map-image-wrap">
+            <img id="map-image" src="assets/map-normal.jpg" alt="Denah 3D Joyontakan" />
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="bottom-bar">
+    <!-- 3D CAMERA CONTROLS -->
+    <div class="cam-controls">
       <div class="hint-box" id="hint-box">
-        Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga
+        Klik peta / <b>WASD</b> untuk jalan · Putar tampilan 3D di bawah
       </div>
-      <div class="dpad">
-        <button class="up" data-dir="up" aria-label="Atas">↑</button>
-        <button class="left" data-dir="left" aria-label="Kiri">←</button>
-        <button class="down" data-dir="down" aria-label="Bawah">↓</button>
-        <button class="right" data-dir="right" aria-label="Kanan">→</button>
+      <div class="cam-row">
+        <button class="cam-btn active" id="btn-3d">3D</button>
+        <button class="cam-btn" id="btn-rot-left">↺</button>
+        <button class="cam-btn" id="btn-rot-right">↻</button>
+        <button class="cam-btn" id="btn-zoom-in">+</button>
+        <button class="cam-btn" id="btn-zoom-out">−</button>
       </div>
+    </div>
+
+    <!-- D-PAD MOBILE -->
+    <div class="dpad">
+      <button class="up" data-dir="up" aria-label="Atas">↑</button>
+      <button class="left" data-dir="left" aria-label="Kiri">←</button>
+      <button class="down" data-dir="down" aria-label="Bawah">↓</button>
+      <button class="right" data-dir="right" aria-label="Kanan">→</button>
     </div>
   </div>
 
   <script>
     // ============================================================
-    // 1. KONFIGURASI SUPABASE (Wajib diganti dengan key asli Anda)
+    // 1. KONFIGURASI SUPABASE (Ganti dengan URL & ANON KEY asli)
     // ============================================================
     const SUPABASE_URL = "https://mivjttrsgwucllquaxve.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_2HSyUgFsR8STAtDizpyWYw_G2ksAjsu";
@@ -699,18 +930,18 @@
     // 2. WHITELIST NIM & NAMA ANGGOTA KKN
     // ============================================================
     const ALLOWED_USERS = {
-      "202313109": "AISYAH HAROMAINI",
-      "202313110": "ANISA NUR LATIFAH",
-      "202313111": "NURANI CAHYA MADANIA",
-      "202313112": "ZULFA NI'MATUL HAQ",
-      "202313121": "ALVIAN USMAN NACHWA",
-      "202313122": "LUTHFIAH NUR AZIZAH",
-      "202313123": "SUSILAWATI KUSUMA DEWI",
-      "202313124": "DINA EKA ERLIYANI",
-      "202313125": "SHEPTANIAR VERGA AZIZTI",
-      "202313126": "AHMAD ROSYID",
-      "202313127": "SABILA FAUZIYAH",
-      "202313128": "ROHMAH NURJANAH"
+      "02313109": "AISYAH HAROMAINI",
+      "02313110": "ANISA NUR LATIFAH",
+      "02313111": "NURANI CAHYA MADANIA",
+      "02313112": "ZULFA NI'MATUL HAQ",
+      "02313121": "ALVIAN USMAN NACHWA",
+      "02313122": "LUTHFIAH NUR AZIZAH",
+      "02313123": "SUSILAWATI KUSUMA DEWI",
+      "02313124": "DINA EKA ERLIYANI",
+      "02313125": "SHEPTANIAR VERGA AZIZTI",
+      "02313126": "AHMAD ROSYID",
+      "02313127": "SABILA FAUZIYAH",
+      "02313128": "ROHMAH NURJANAH"
     };
 
     const STATUS_COLORS = {
@@ -723,13 +954,18 @@
     };
 
     let currentUser = null;
-    let myPos = { x: 30, y: 46 };
+    let myPos = { x: 30, y: 46 }; // Spawn default di Basecamp KKN
     let myStatus = "Di Posko";
     let isSatellite = false;
     let addPinMode = false;
     let pendingPinCoords = null;
     let unreadCount = 0;
     let chatOpen = false;
+
+    // 3D Camera State
+    let is3D = true;
+    let camRot = 0;
+    let camScale = 1;
 
     const markers = new Map();
     const usersState = new Map();
@@ -738,6 +974,7 @@
     const bubbleTimers = new Map();
 
     // DOM Elements
+    const rootStyle = document.documentElement.style;
     const loginScreen = document.getElementById("login-screen");
     const appEl = document.getElementById("app");
     const loginForm = document.getElementById("login-form");
@@ -767,6 +1004,19 @@
     const landmarkModal = document.getElementById("landmark-modal");
     const landmarkForm = document.getElementById("landmark-form");
     const lmCancel = document.getElementById("lm-cancel");
+    const btn3d = document.getElementById("btn-3d");
+    const btnRotLeft = document.getElementById("btn-rot-left");
+    const btnRotRight = document.getElementById("btn-rot-right");
+    const btnZoomIn = document.getElementById("btn-zoom-in");
+    const btnZoomOut = document.getElementById("btn-zoom-out");
+
+    function updateCamera() {
+      rootStyle.setProperty("--tilt", is3D ? "46deg" : "0deg");
+      rootStyle.setProperty("--rot", `${camRot}deg`);
+      rootStyle.setProperty("--scale", `${camScale}`);
+      btn3d.classList.toggle("active", is3D);
+      btn3d.textContent = is3D ? "3D" : "2D";
+    }
 
     function playPing() {
       try {
@@ -808,7 +1058,14 @@
       if (!el) {
         el = document.createElement("div");
         el.className = "marker" + (currentUser && user.nim === currentUser.nim ? " me" : "");
-        el.innerHTML = `<div class="marker-label"><span class="marker-status-dot"></span><span class="m-name">${firstName}</span></div><div class="marker-pin"></div>`;
+        el.innerHTML = `
+          <div class="marker-label">
+            <span class="marker-status-dot"></span>
+            <span class="m-name">${firstName}</span>
+          </div>
+          <div class="marker-pin"></div>
+          <div class="pin-shadow"></div>
+        `;
         mapContainer.appendChild(el);
         markers.set(user.nim, el);
       }
@@ -832,7 +1089,12 @@
         else if (lm.category === "Rumah Ibu Kader" || lm.title.toLowerCase().includes("ibu kader")) catClass = "cat-ibu-kader";
         el.className = `landmark-pin ${catClass}`.trim();
         el.title = `${lm.title} (${lm.category}) - ${lm.note || "-"}`;
-        el.innerHTML = `<div class="landmark-tag">${lm.title}</div><div class="landmark-dot"></div>`;
+        el.innerHTML = `
+          <div class="landmark-tag">${lm.title}</div>
+          <div class="landmark-dot"></div>
+          <div class="landmark-stem"></div>
+          <div class="pin-shadow"></div>
+        `;
         el.addEventListener("click", (e) => {
           e.stopPropagation();
           alert(`${lm.title}\nKategori: ${lm.category}\nCatatan: ${lm.note || "-"}\nDitandai oleh: ${lm.created_by}`);
@@ -880,15 +1142,14 @@
               <div style="font-weight:700;">${u.nama}</div>
               <div class="list-sub">${u.nim} · ${u.status || "Di Posko"}</div>
             </div>
-            <div style="display:flex; gap:4px;">
-              <button class="mini-btn" data-tag="${firstName}">@</button>
-            </div>
+            <button class="mini-btn" data-tag="${firstName}">@</button>
           </div>
         `;
       }).join("");
 
       onlineList.querySelectorAll("[data-tag]").forEach(btn => {
         btn.addEventListener("click", () => {
+          onlinePanel.style.display = "none";
           openChat();
           chatInput.value = `@${btn.dataset.tag} ` + chatInput.value;
           chatInput.focus();
@@ -984,7 +1245,7 @@
 
     function subscribeRealtime() {
       supabaseClient
-        .channel("public:kkn_full_live")
+        .channel("public:kkn_3d_live")
         .on("postgres_changes", { event: "*", schema: "public", table: "map_positions" }, payload => {
           const row = payload.new;
           if (!row || !row.nim || (currentUser && row.nim === currentUser.nim)) return;
@@ -1015,6 +1276,8 @@
 
     function openChat() {
       chatOpen = true;
+      onlinePanel.style.display = "none";
+      landmarkPanel.style.display = "none";
       chatPanel.style.display = "flex";
       unreadCount = 0;
       toggleChatBtn.textContent = "Chat";
@@ -1022,6 +1285,14 @@
       chatMessages.scrollTop = chatMessages.scrollHeight;
     }
     function closeChat() { chatOpen = false; chatPanel.style.display = "none"; }
+
+    // Camera Controls
+    btn3d.addEventListener("click", () => { is3D = !is3D; updateCamera(); });
+    btnRotLeft.addEventListener("click", () => { camRot -= 15; updateCamera(); });
+    btnRotRight.addEventListener("click", () => { camRot += 15; updateCamera(); });
+    btnZoomIn.addEventListener("click", () => { camScale = Math.min(1.8, +(camScale + 0.15).toFixed(2)); updateCamera(); });
+    btnZoomOut.addEventListener("click", () => { camScale = Math.max(0.7, +(camScale - 0.15).toFixed(2)); updateCamera(); });
+    updateCamera();
 
     // Events
     loginForm.addEventListener("submit", async (e) => {
@@ -1037,7 +1308,7 @@
       localStorage.setItem("denah_nim", nim);
       currentUserLabel.textContent = `${nama.split(" ")[0]} (${nim})`;
       loginScreen.style.display = "none";
-      appEl.style.display = "flex";
+      appEl.style.display = "block";
 
       await loadInitialData();
       renderMarker({ nim, nama, x: myPos.x, y: myPos.y, status: myStatus });
@@ -1059,18 +1330,30 @@
       syncPosition(true);
     });
 
+    // Accurate click-to-move even under CSS 3D transform using getBoundingClientRect fallback
     mapContainer.addEventListener("click", (e) => {
       if (!currentUser) return;
-      const rect = mapContainer.getBoundingClientRect();
-      const x = Math.max(3, Math.min(97, ((e.clientX - rect.left) / rect.width) * 100));
-      const y = Math.max(3, Math.min(97, ((e.clientY - rect.top) / rect.height) * 100));
+      // Use offsetX/offsetY relative to mapContainer inner plane (works directly with 3D transforms in modern browsers)
+      const w = mapContainer.clientWidth;
+      const h = mapContainer.clientHeight;
+      let x = (e.offsetX / w) * 100;
+      let y = (e.offsetY / h) * 100;
+
+      if (e.target !== mapContainer) {
+        const rect = mapContainer.getBoundingClientRect();
+        x = ((e.clientX - rect.left) / rect.width) * 100;
+        y = ((e.clientY - rect.top) / rect.height) * 100;
+      }
+
+      x = Math.max(3, Math.min(97, x));
+      y = Math.max(3, Math.min(97, y));
 
       if (addPinMode) {
         pendingPinCoords = { x, y };
         addPinMode = false;
         addPinBtn.classList.remove("active");
         mapContainer.classList.remove("pin-mode");
-        hintBox.innerHTML = "Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga";
+        hintBox.innerHTML = "Klik peta / <b>WASD</b> untuk jalan · Putar tampilan 3D di bawah";
         landmarkModal.style.display = "flex";
         return;
       }
@@ -1086,7 +1369,7 @@
       mapContainer.classList.toggle("pin-mode", addPinMode);
       hintBox.innerHTML = addPinMode
         ? "<b>Mode Tandai:</b> Klik lokasi rumah warga di peta sekarang."
-        : "Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga";
+        : "Klik peta / <b>WASD</b> untuk jalan · Putar tampilan 3D di bawah";
     });
 
     lmCancel.addEventListener("click", () => { landmarkModal.style.display = "none"; });
@@ -1172,10 +1455,12 @@
     });
     toggleOnlineBtn.addEventListener("click", () => {
       landmarkPanel.style.display = "none";
+      closeChat();
       onlinePanel.style.display = onlinePanel.style.display === "block" ? "none" : "block";
     });
     toggleLandmarkBtn.addEventListener("click", () => {
       onlinePanel.style.display = "none";
+      closeChat();
       landmarkPanel.style.display = landmarkPanel.style.display === "block" ? "none" : "block";
     });
     logoutBtn.addEventListener("click", () => {
