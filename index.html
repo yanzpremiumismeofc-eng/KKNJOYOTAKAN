@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Denah Live KKN Joyontakan</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: rgba(255, 255, 255, 0.94);
+      --border: rgba(15, 23, 42, 0.14);
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #10b981;
+      --warn: #f59e0b;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+    }
+
+    /* Login Overlay */
+    #login-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      padding: 16px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 22px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.4);
+    }
+
+    .login-card h1 { font-size: 1.35rem; font-weight: 800; margin-bottom: 6px; }
+    .login-card p { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; line-height: 1.45; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.92rem;
+      outline: none;
+      background: #fff;
+      font-family: inherit;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); }
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    #login-error { margin-top: 12px; font-size: 0.84rem; color: var(--danger); min-height: 18px; font-weight: 600; }
+
+    /* Main Workspace */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.25);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      transition: transform 0.1s, background 0.15s;
+    }
+    .icon-btn:hover { background: #fff; }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .icon-btn.badge { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .icon-btn.sos { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    /* Status Selector Bar */
+    .status-bar {
+      position: absolute;
+      top: 56px;
+      left: 12px;
+      z-index: 25;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .status-select {
+      pointer-events: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    }
+
+    /* Map Viewport */
+    #map-viewport {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: #0f172a;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #map-container {
+      position: relative;
+      height: calc(100dvh - 24px);
+      max-width: 100%;
+      aspect-ratio: 382 / 438;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 55px rgba(0,0,0,0.55);
+      background: #1e293b;
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    #map-container.pin-mode { cursor: cell; outline: 3px solid var(--accent); }
+    #map-image { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+
+    /* Landmark Pins */
+    .landmark-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 6;
+      cursor: pointer;
+    }
+    .landmark-tag {
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+      margin-bottom: 2px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .landmark-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #64748b;
+      border: 2.5px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .landmark-pin.cat-basecamp .landmark-dot { background: #ef4444; width: 15px; height: 15px; }
+    .landmark-pin.cat-basecamp .landmark-tag { background: rgba(185, 28, 28, 0.94); border-color: #fca5a5; }
+    .landmark-pin.cat-pak-rt .landmark-dot { background: #22c55e; width: 15px; height: 15px; }
+    .landmark-pin.cat-pak-rt .landmark-tag { background: rgba(21, 128, 61, 0.94); border-color: #86efac; }
+    .landmark-pin.cat-ibu-kader .landmark-dot { background: #2563eb; width: 15px; height: 15px; }
+    .landmark-pin.cat-ibu-kader .landmark-tag { background: rgba(29, 78, 216, 0.94); border-color: #93c5fd; }
+
+    /* User Markers */
+    .marker {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: none;
+      transition: left 0.16s linear, top 0.16s linear;
+      z-index: 10;
+    }
+    .marker.me { z-index: 16; }
+    .marker.sos-active .marker-pin {
+      background: var(--danger) !important;
+      animation: pulseSos 0.8s infinite;
+    }
+
+    @keyframes pulseSos {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
+      70% { box-shadow: 0 0 0 18px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+
+    .chat-bubble {
+      max-width: 160px;
+      background: #fff;
+      color: #0f172a;
+      font-size: 11px;
+      line-height: 1.3;
+      padding: 5px 8px;
+      border-radius: 10px;
+      margin-bottom: 4px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+      border: 1px solid rgba(15,23,42,0.12);
+      text-align: center;
+      word-wrap: break-word;
+      animation: popIn 0.2s ease-out;
+    }
+    @keyframes popIn {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .marker-label {
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      margin-bottom: 3px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .marker.me .marker-label { background: var(--primary); }
+    .marker-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+    .marker-pin {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--warn);
+      border: 2.5px solid #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+    .marker.me .marker-pin {
+      width: 20px;
+      height: 20px;
+      background: var(--primary);
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.3), 0 3px 10px rgba(0,0,0,0.4);
+    }
+
+    /* Panels */
+    .side-panel {
+      position: absolute;
+      top: 96px;
+      left: 12px;
+      width: min(280px, calc(100vw - 24px));
+      max-height: calc(100dvh - 190px);
+      overflow-y: auto;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.28);
+      z-index: 35;
+      display: none;
+    }
+    .side-panel h3 {
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .list-item {
+      font-size: 0.8rem;
+      padding: 8px 6px;
+      border-bottom: 1px solid rgba(15,23,42,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-radius: 8px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .list-sub { font-size: 0.71rem; color: var(--muted); }
+    .mini-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .mini-btn.del:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* Chat Panel */
+    #chat-panel {
+      position: absolute;
+      top: 58px;
+      right: 12px;
+      bottom: 108px;
+      width: min(330px, calc(100vw - 24px));
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.32);
+      z-index: 36;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .quick-chips {
+      display: flex;
+      gap: 6px;
+      padding: 8px 10px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .quick-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: 0 0 auto;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); }
+
+    #chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg-item {
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      line-height: 1.35;
+      max-width: 90%;
+      align-self: flex-start;
+    }
+    .msg-item.mine { background: #dbeafe; align-self: flex-end; }
+    .msg-item.mention { border: 1.5px solid var(--warn); background: #fef3c7; }
+    .msg-item.sos-msg { border: 1.5px solid var(--danger); background: #fee2e2; color: #7f1d1d; }
+    .msg-meta {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 2px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .chat-form {
+      display: flex;
+      gap: 6px;
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      background: #fff;
+    }
+    .chat-form input {
+      flex: 1;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .chat-form button {
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 10px;
+      padding: 0 12px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    /* Bottom Bar */
+    .bottom-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 25;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .hint-box {
+      pointer-events: auto;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      max-width: 240px;
+    }
+    .dpad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 40px);
+      grid-template-rows: repeat(2, 40px);
+      gap: 6px;
+    }
+    .dpad button {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+      touch-action: manipulation;
+    }
+    .dpad button:active { background: #dbeafe; }
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+
+    /* Modal Tambah Titik */
+    #landmark-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 50px rgba(0,0,0,0.4);
+    }
+    .modal-card h3 { font-size: 1.05rem; margin-bottom: 12px; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .btn-ghost {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <div class="login-card">
+      <h1>Denah Live KKN Joyontakan</h1>
+      <p>Masuk menggunakan NIM terdaftar untuk memantau posisi tim, menandai rumah warga, dan berkomunikasi langsung.</p>
+      <form id="login-form">
+        <div class="field">
+          <label for="nim-input">NIM</label>
+          <input id="nim-input" type="text" placeholder="Contoh: 02313109" inputmode="numeric" required />
+        </div>
+        <button class="btn-primary" type="submit">Masuk ke Denah</button>
+        <div id="login-error"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH TITIK LOKASI -->
+  <div id="landmark-modal">
+    <div class="modal-card">
+      <h3>Tandai Lokasi / Rumah Warga</h3>
+      <form id="landmark-form">
+        <div class="field">
+          <label>Nama Lokasi / Rumah</label>
+          <input id="lm-title" type="text" placeholder="Contoh: Rumah Pak RT 02" required />
+        </div>
+        <div class="field">
+          <label>Kategori</label>
+          <select id="lm-category">
+            <option value="Basecamp">Basecamp (Merah)</option>
+            <option value="Rumah Pak RT">Rumah Pak RT (Hijau)</option>
+            <option value="Rumah Ibu Kader">Rumah Ibu Kader (Biru)</option>
+            <option value="Rumah Warga">Rumah Warga</option>
+            <option value="Titik Kumpul">Titik Kumpul</option>
+            <option value="Posko">Posko</option>
+            <option value="Area Kegiatan">Area Kegiatan</option>
+            <option value="Patokan">Patokan</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Catatan</label>
+          <textarea id="lm-note" rows="2" placeholder="Contoh: Sudah didata / perlu kunjungan ulang"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="lm-cancel">Batal</button>
+          <button type="submit" class="btn-primary" style="flex:1;">Simpan Titik</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="app">
+    <div class="topbar">
+      <div class="glass-pill">
+        <span class="status-dot"></span>
+        <span id="current-user-label">Memuat...</span>
+      </div>
+      <div class="toolbar-actions">
+        <button class="icon-btn" id="toggle-online-btn">Tim (0)</button>
+        <button class="icon-btn" id="toggle-landmark-btn">Titik</button>
+        <button class="icon-btn" id="add-pin-btn">+ Titik</button>
+        <button class="icon-btn" id="toggle-chat-btn">Chat</button>
+        <button class="icon-btn sos" id="sos-btn">SOS</button>
+        <button class="icon-btn" id="toggle-layer-btn">Satelit</button>
+        <button class="icon-btn" id="logout-btn">Keluar</button>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <select id="status-select" class="status-select" title="Status aktivitas saat ini">
+        <option value="Di Posko">Status: Di Posko</option>
+        <option value="OTW">Status: OTW</option>
+        <option value="Di Rumah Warga">Status: Di Rumah Warga</option>
+        <option value="Survei">Status: Survei</option>
+        <option value="Istirahat">Status: Istirahat</option>
+        <option value="Butuh Bantuan">Status: Butuh Bantuan</option>
+      </select>
+    </div>
+
+    <!-- PANEL TIM -->
+    <div id="online-panel" class="side-panel">
+      <h3>Anggota Kelompok</h3>
+      <div id="online-list"></div>
+    </div>
+
+    <!-- PANEL TITIK LOKASI -->
+    <div id="landmark-panel" class="side-panel">
+      <h3>
+        <span>Titik Lokasi</span>
+        <button class="mini-btn" id="export-csv-btn">Export CSV</button>
+      </h3>
+      <div id="landmark-list"></div>
+    </div>
+
+    <!-- CHAT PANEL -->
+    <div id="chat-panel">
+      <div class="chat-header">
+        <span>Chat Koordinasi KKN</span>
+        <button class="chip" id="close-chat-btn">Tutup</button>
+      </div>
+      <div class="quick-chips">
+        <button class="chip" data-msg="OTW ke rumah warga">OTW warga</button>
+        <button class="chip" data-msg="Sudah di rumah warga">Di rumah warga</button>
+        <button class="chip" data-msg="Sedang di posko">Di posko</button>
+        <button class="chip" data-msg="Selesai, otw balik posko">Balik posko</button>
+        <button class="chip" data-msg="Minta tolong merapat ke titik saya">Merapat</button>
+      </div>
+      <div id="chat-messages"></div>
+      <form class="chat-form" id="chat-form">
+        <input id="chat-input" type="text" placeholder="Ketik pesan atau @Nama..." maxlength="220" autocomplete="off" />
+        <button type="submit">Kirim</button>
+      </form>
+    </div>
+
+    <div id="map-viewport">
+      <div id="map-container" title="Klik area peta untuk berjalan ke sana">
+        <img id="map-image" src="assets/map-normal.jpg" alt="Denah Joyontakan" />
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="hint-box" id="hint-box">
+        Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga
+      </div>
+      <div class="dpad">
+        <button class="up" data-dir="up" aria-label="Atas">↑</button>
+        <button class="left" data-dir="left" aria-label="Kiri">←</button>
+        <button class="down" data-dir="down" aria-label="Bawah">↓</button>
+        <button class="right" data-dir="right" aria-label="Kanan">→</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 1. KONFIGURASI SUPABASE (Wajib diganti dengan key asli Anda)
+    // ============================================================
+    const SUPABASE_URL = "YOUR_SUPABASE_URL";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ============================================================
+    // 2. WHITELIST NIM & NAMA ANGGOTA KKN
+    // ============================================================
+    const ALLOWED_USERS = {
+      "202313109": "AISYAH HAROMAINI",
+      "202313110": "ANISA NUR LATIFAH",
+      "202313111": "NURANI CAHYA MADANIA",
+      "202313112": "ZULFA NI'MATUL HAQ",
+      "202313121": "ALVIAN USMAN NACHWA",
+      "202313122": "LUTHFIAH NUR AZIZAH",
+      "202313123": "SUSILAWATI KUSUMA DEWI",
+      "202313124": "DINA EKA ERLIYANI",
+      "202313125": "SHEPTANIAR VERGA AZIZTI",
+      "202313126": "AHMAD ROSYID",
+      "202313127": "SABILA FAUZIYAH",
+      "202313128": "ROHMAH NURJANAH"
+    };
+
+    const STATUS_COLORS = {
+      "Di Posko": "#10b981",
+      "OTW": "#3b82f6",
+      "Di Rumah Warga": "#f59e0b",
+      "Survei": "#8b5cf6",
+      "Istirahat": "#64748b",
+      "Butuh Bantuan": "#dc2626"
+    };
+
+    let currentUser = null;
+    let myPos = { x: 30, y: 46 };
+    let myStatus = "Di Posko";
+    let isSatellite = false;
+    let addPinMode = false;
+    let pendingPinCoords = null;
+    let unreadCount = 0;
+    let chatOpen = false;
+
+    const markers = new Map();
+    const usersState = new Map();
+    const landmarksState = new Map();
+    const landmarkEls = new Map();
+    const bubbleTimers = new Map();
+
+    // DOM Elements
+    const loginScreen = document.getElementById("login-screen");
+    const appEl = document.getElementById("app");
+    const loginForm = document.getElementById("login-form");
+    const loginError = document.getElementById("login-error");
+    const currentUserLabel = document.getElementById("current-user-label");
+    const mapContainer = document.getElementById("map-container");
+    const mapImage = document.getElementById("map-image");
+    const statusSelect = document.getElementById("status-select");
+    const toggleLayerBtn = document.getElementById("toggle-layer-btn");
+    const toggleOnlineBtn = document.getElementById("toggle-online-btn");
+    const toggleLandmarkBtn = document.getElementById("toggle-landmark-btn");
+    const addPinBtn = document.getElementById("add-pin-btn");
+    const toggleChatBtn = document.getElementById("toggle-chat-btn");
+    const closeChatBtn = document.getElementById("close-chat-btn");
+    const sosBtn = document.getElementById("sos-btn");
+    const onlinePanel = document.getElementById("online-panel");
+    const onlineList = document.getElementById("online-list");
+    const landmarkPanel = document.getElementById("landmark-panel");
+    const landmarkList = document.getElementById("landmark-list");
+    const exportCsvBtn = document.getElementById("export-csv-btn");
+    const chatPanel = document.getElementById("chat-panel");
+    const chatMessages = document.getElementById("chat-messages");
+    const chatForm = document.getElementById("chat-form");
+    const chatInput = document.getElementById("chat-input");
+    const hintBox = document.getElementById("hint-box");
+    const logoutBtn = document.getElementById("logout-btn");
+    const landmarkModal = document.getElementById("landmark-modal");
+    const landmarkForm = document.getElementById("landmark-form");
+    const lmCancel = document.getElementById("lm-cancel");
+
+    function playPing() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        gain.gain.value = 0.06;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.14);
+      } catch (e) {}
+    }
+
+    let lastSync = 0;
+    async function syncPosition(force = false) {
+      if (!currentUser) return;
+      const now = Date.now();
+      if (!force && now - lastSync < 120) return;
+      lastSync = now;
+      await supabaseClient.from("map_positions").upsert({
+        nim: currentUser.nim,
+        nama: currentUser.nama,
+        x: myPos.x,
+        y: myPos.y,
+        status: myStatus,
+        updated_at: new Date().toISOString()
+      });
+    }
+
+    function renderMarker(user) {
+      usersState.set(user.nim, user);
+      let el = markers.get(user.nim);
+      const firstName = user.nama.split(" ")[0];
+      const dotColor = STATUS_COLORS[user.status] || "#10b981";
+
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "marker" + (currentUser && user.nim === currentUser.nim ? " me" : "");
+        el.innerHTML = `<div class="marker-label"><span class="marker-status-dot"></span><span class="m-name">${firstName}</span></div><div class="marker-pin"></div>`;
+        mapContainer.appendChild(el);
+        markers.set(user.nim, el);
+      }
+      el.style.left = `${user.x}%`;
+      el.style.top = `${user.y}%`;
+      const dot = el.querySelector(".marker-status-dot");
+      if (dot) dot.style.background = dotColor;
+      if (user.status === "Butuh Bantuan") el.classList.add("sos-active");
+      else el.classList.remove("sos-active");
+      updateOnlineUI();
+    }
+
+    function renderLandmark(lm) {
+      landmarksState.set(lm.id, lm);
+      let el = landmarkEls.get(lm.id);
+      if (!el) {
+        el = document.createElement("div");
+        let catClass = "";
+        if (lm.category === "Basecamp" || lm.title.toLowerCase().includes("basecamp")) catClass = "cat-basecamp";
+        else if (lm.category === "Rumah Pak RT" || lm.title.toLowerCase().includes("pak rt")) catClass = "cat-pak-rt";
+        else if (lm.category === "Rumah Ibu Kader" || lm.title.toLowerCase().includes("ibu kader")) catClass = "cat-ibu-kader";
+        el.className = `landmark-pin ${catClass}`.trim();
+        el.title = `${lm.title} (${lm.category}) - ${lm.note || "-"}`;
+        el.innerHTML = `<div class="landmark-tag">${lm.title}</div><div class="landmark-dot"></div>`;
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          alert(`${lm.title}\nKategori: ${lm.category}\nCatatan: ${lm.note || "-"}\nDitandai oleh: ${lm.created_by}`);
+        });
+        mapContainer.appendChild(el);
+        landmarkEls.set(lm.id, el);
+      }
+      el.style.left = `${lm.x}%`;
+      el.style.top = `${lm.y}%`;
+      updateLandmarkUI();
+    }
+
+    function removeLandmarkEl(id) {
+      landmarksState.delete(id);
+      const el = landmarkEls.get(id);
+      if (el) el.remove();
+      landmarkEls.delete(id);
+      updateLandmarkUI();
+    }
+
+    function showSpeechBubble(nim, text) {
+      const marker = markers.get(nim);
+      if (!marker) return;
+      let bubble = marker.querySelector(".chat-bubble");
+      if (!bubble) {
+        bubble = document.createElement("div");
+        bubble.className = "chat-bubble";
+        marker.insertBefore(bubble, marker.firstChild);
+      }
+      bubble.textContent = text;
+      clearTimeout(bubbleTimers.get(nim));
+      bubbleTimers.set(nim, setTimeout(() => {
+        if (bubble.parentNode) bubble.remove();
+      }, 10000));
+    }
+
+    function updateOnlineUI() {
+      const list = Array.from(usersState.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+      toggleOnlineBtn.textContent = `Tim (${list.length})`;
+      onlineList.innerHTML = list.map(u => {
+        const firstName = u.nama.split(" ")[0];
+        return `
+          <div class="list-item">
+            <div>
+              <div style="font-weight:700;">${u.nama}</div>
+              <div class="list-sub">${u.nim} · ${u.status || "Di Posko"}</div>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button class="mini-btn" data-tag="${firstName}">@</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      onlineList.querySelectorAll("[data-tag]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          openChat();
+          chatInput.value = `@${btn.dataset.tag} ` + chatInput.value;
+          chatInput.focus();
+        });
+      });
+    }
+
+    function updateLandmarkUI() {
+      const list = Array.from(landmarksState.values()).sort((a, b) => b.id - a.id);
+      landmarkList.innerHTML = list.length === 0
+        ? `<div class="list-sub">Belum ada titik lokasi. Klik <b>+ Titik</b> lalu klik peta.</div>`
+        : list.map(lm => `
+          <div class="list-item">
+            <div>
+              <div style="font-weight:700;">${lm.title}</div>
+              <div class="list-sub">${lm.category} · ${lm.note || "-"}</div>
+            </div>
+            <button class="mini-btn del" data-del-lm="${lm.id}">Hapus</button>
+          </div>
+        `).join("");
+
+      landmarkList.querySelectorAll("[data-del-lm]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = Number(btn.dataset.delLm);
+          if (!confirm("Hapus titik lokasi ini?")) return;
+          await supabaseClient.from("map_landmarks").delete().eq("id", id);
+          removeLandmarkEl(id);
+        });
+      });
+    }
+
+    function appendMessage(msg) {
+      const isMine = currentUser && msg.nim === currentUser.nim;
+      const myFirst = currentUser ? currentUser.nama.split(" ")[0].toLowerCase() : "";
+      const isMention = myFirst && msg.message.toLowerCase().includes(`@${myFirst}`);
+      const time = new Date(msg.created_at).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+      const div = document.createElement("div");
+      div.className = `msg-item ${isMine ? "mine" : ""} ${msg.is_sos ? "sos-msg" : isMention && !isMine ? "mention" : ""}`;
+      div.innerHTML = `
+        <div class="msg-meta">
+          <span>${msg.nama.split(" ")[0]}${msg.is_sos ? " · SOS" : ""}</span>
+          <span>${time}</span>
+        </div>
+        <div>${msg.message.replace(/</g, "&lt;")}</div>
+      `;
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function sendMessage(text, isSos = false) {
+      const clean = text.trim();
+      if (!clean || !currentUser) return;
+      showSpeechBubble(currentUser.nim, isSos ? `SOS: ${clean}` : clean);
+      await supabaseClient.from("map_messages").insert({
+        nim: currentUser.nim,
+        nama: currentUser.nama,
+        message: clean,
+        x: myPos.x,
+        y: myPos.y,
+        is_sos: isSos
+      });
+    }
+
+    function moveBy(dx, dy) {
+      if (!currentUser) return;
+      myPos.x = Math.max(3, Math.min(97, myPos.x + dx));
+      myPos.y = Math.max(3, Math.min(97, myPos.y + dy));
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      syncPosition();
+    }
+
+    async function loadInitialData() {
+      const [{ data: posData }, { data: lmData }, { data: msgData }] = await Promise.all([
+        supabaseClient.from("map_positions").select("*"),
+        supabaseClient.from("map_landmarks").select("*").order("id", { ascending: true }),
+        supabaseClient.from("map_messages").select("*").order("created_at", { ascending: false }).limit(40)
+      ]);
+
+      if (posData) {
+        posData.forEach(row => {
+          if (currentUser && row.nim === currentUser.nim) {
+            myPos = { x: row.x, y: row.y };
+            myStatus = row.status || "Di Posko";
+            statusSelect.value = myStatus;
+          }
+          renderMarker(row);
+        });
+      }
+      if (lmData) lmData.forEach(renderLandmark);
+      if (msgData) msgData.reverse().forEach(appendMessage);
+    }
+
+    function subscribeRealtime() {
+      supabaseClient
+        .channel("public:kkn_full_live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "map_positions" }, payload => {
+          const row = payload.new;
+          if (!row || !row.nim || (currentUser && row.nim === currentUser.nim)) return;
+          renderMarker(row);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "map_messages" }, payload => {
+          const msg = payload.new;
+          if (!msg) return;
+          appendMessage(msg);
+          showSpeechBubble(msg.nim, msg.is_sos ? `SOS: ${msg.message}` : msg.message);
+          if (!currentUser || msg.nim !== currentUser.nim) {
+            playPing();
+            if (!chatOpen) {
+              unreadCount++;
+              toggleChatBtn.textContent = `Chat (${unreadCount})`;
+              toggleChatBtn.classList.add("badge");
+            }
+          }
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "map_landmarks" }, payload => {
+          if (payload.new) renderLandmark(payload.new);
+        })
+        .on("postgres_changes", { event: "DELETE", schema: "public", table: "map_landmarks" }, payload => {
+          if (payload.old && payload.old.id) removeLandmarkEl(payload.old.id);
+        })
+        .subscribe();
+    }
+
+    function openChat() {
+      chatOpen = true;
+      chatPanel.style.display = "flex";
+      unreadCount = 0;
+      toggleChatBtn.textContent = "Chat";
+      toggleChatBtn.classList.remove("badge");
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+    function closeChat() { chatOpen = false; chatPanel.style.display = "none"; }
+
+    // Events
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "";
+      const nim = document.getElementById("nim-input").value.trim();
+      const nama = ALLOWED_USERS[nim];
+      if (!nama) {
+        loginError.textContent = "NIM tidak terdaftar di daftar anggota KKN.";
+        return;
+      }
+      currentUser = { nim, nama };
+      localStorage.setItem("denah_nim", nim);
+      currentUserLabel.textContent = `${nama.split(" ")[0]} (${nim})`;
+      loginScreen.style.display = "none";
+      appEl.style.display = "flex";
+
+      await loadInitialData();
+      renderMarker({ nim, nama, x: myPos.x, y: myPos.y, status: myStatus });
+      await syncPosition(true);
+      subscribeRealtime();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedNim = localStorage.getItem("denah_nim");
+      if (savedNim && ALLOWED_USERS[savedNim]) {
+        document.getElementById("nim-input").value = savedNim;
+        loginForm.dispatchEvent(new Event("submit"));
+      }
+    });
+
+    statusSelect.addEventListener("change", () => {
+      myStatus = statusSelect.value;
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      syncPosition(true);
+    });
+
+    mapContainer.addEventListener("click", (e) => {
+      if (!currentUser) return;
+      const rect = mapContainer.getBoundingClientRect();
+      const x = Math.max(3, Math.min(97, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(3, Math.min(97, ((e.clientY - rect.top) / rect.height) * 100));
+
+      if (addPinMode) {
+        pendingPinCoords = { x, y };
+        addPinMode = false;
+        addPinBtn.classList.remove("active");
+        mapContainer.classList.remove("pin-mode");
+        hintBox.innerHTML = "Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga";
+        landmarkModal.style.display = "flex";
+        return;
+      }
+
+      myPos = { x, y };
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      syncPosition(true);
+    });
+
+    addPinBtn.addEventListener("click", () => {
+      addPinMode = !addPinMode;
+      addPinBtn.classList.toggle("active", addPinMode);
+      mapContainer.classList.toggle("pin-mode", addPinMode);
+      hintBox.innerHTML = addPinMode
+        ? "<b>Mode Tandai:</b> Klik lokasi rumah warga di peta sekarang."
+        : "Klik peta / <b>WASD</b> untuk jalan · Klik <b>+ Titik</b> untuk tandai rumah warga";
+    });
+
+    lmCancel.addEventListener("click", () => { landmarkModal.style.display = "none"; });
+
+    landmarkForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!pendingPinCoords || !currentUser) return;
+      const title = document.getElementById("lm-title").value.trim();
+      const category = document.getElementById("lm-category").value;
+      const note = document.getElementById("lm-note").value.trim();
+      await supabaseClient.from("map_landmarks").insert({
+        title, category, note,
+        x: pendingPinCoords.x,
+        y: pendingPinCoords.y,
+        created_by: currentUser.nama.split(" ")[0]
+      });
+      landmarkForm.reset();
+      landmarkModal.style.display = "none";
+      pendingPinCoords = null;
+    });
+
+    sosBtn.addEventListener("click", async () => {
+      if (!confirm("Kirim sinyal SOS Butuh Bantuan ke seluruh tim di titik posisi Anda?")) return;
+      myStatus = "Butuh Bantuan";
+      statusSelect.value = myStatus;
+      renderMarker({ nim: currentUser.nim, nama: currentUser.nama, x: myPos.x, y: myPos.y, status: myStatus });
+      await syncPosition(true);
+      await sendMessage("Butuh bantuan segera di titik lokasi saya!", true);
+      openChat();
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      const rows = [["Judul", "Kategori", "Catatan", "X", "Y", "Dibuat Oleh"]];
+      landmarksState.forEach(lm => rows.push([lm.title, lm.category, lm.note, lm.x.toFixed(1), lm.y.toFixed(1), lm.created_by]));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "rekap-titik-kkn-joyontakan.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (!currentUser || ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      const step = 2.5;
+      switch (e.key.toLowerCase()) {
+        case "arrowup": case "w": moveBy(0, -step); break;
+        case "arrowdown": case "s": moveBy(0, step); break;
+        case "arrowleft": case "a": moveBy(-step, 0); break;
+        case "arrowright": case "d": moveBy(step, 0); break;
+      }
+    });
+
+    document.querySelectorAll(".dpad button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const step = 3.5;
+        if (btn.dataset.dir === "up") moveBy(0, -step);
+        if (btn.dataset.dir === "down") moveBy(0, step);
+        if (btn.dataset.dir === "left") moveBy(-step, 0);
+        if (btn.dataset.dir === "right") moveBy(step, 0);
+      });
+    });
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = chatInput.value;
+      chatInput.value = "";
+      await sendMessage(text);
+    });
+
+    document.querySelectorAll(".quick-chips .chip").forEach(chip => {
+      chip.addEventListener("click", () => sendMessage(chip.dataset.msg));
+    });
+
+    toggleChatBtn.addEventListener("click", () => chatOpen ? closeChat() : openChat());
+    closeChatBtn.addEventListener("click", closeChat);
+    toggleLayerBtn.addEventListener("click", () => {
+      isSatellite = !isSatellite;
+      mapImage.src = isSatellite ? "assets/map-satellite.jpg" : "assets/map-normal.jpg";
+      toggleLayerBtn.textContent = isSatellite ? "Denah" : "Satelit";
+    });
+    toggleOnlineBtn.addEventListener("click", () => {
+      landmarkPanel.style.display = "none";
+      onlinePanel.style.display = onlinePanel.style.display === "block" ? "none" : "block";
+    });
+    toggleLandmarkBtn.addEventListener("click", () => {
+      onlinePanel.style.display = "none";
+      landmarkPanel.style.display = landmarkPanel.style.display === "block" ? "none" : "block";
+    });
+    logoutBtn.addEventListener("click", () => {
+      localStorage.removeItem("denah_nim");
+      location.reload();
+    });
+  </script>
+</body>
+</html>
