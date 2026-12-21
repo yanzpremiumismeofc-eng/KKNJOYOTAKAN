@@ -133,10 +133,9 @@
       height: 100%;
       z-index: 1;
       background: #e2e8f0;
-      transition: transform 0.35s ease;
     }
     #map.pin-mode { cursor: crosshair !important; }
-    .leaflet-control-zoom { display: none !important; } /* Kita pakai tombol custom */
+    .leaflet-control-zoom { display: none !important; }
 
     /* ==================== TOPBAR ==================== */
     .topbar {
@@ -714,11 +713,44 @@
       realtime: { params: { eventsPerSecond: 20 } }
     });
 
-    // Titik tengah awal Joyontakan (Surakarta)
-    const DEFAULT_CENTER = [-7.591548, 110.818285];
+    // Titik tengah awal diarahkan ke Basecamp KKN
+    const DEFAULT_CENTER = [-7.591337917094259, 110.81803431523083];
 
     // ============================================================
-    // 2. WHITELIST NIM & NAMA ANGGOTA KKN
+    // 2. TITIK PERMANEN UTAMA (BASECAMP, PAK RT, RUMAH KADER)
+    // ============================================================
+    const SEED_LANDMARKS = [
+      {
+        id: "seed-basecamp",
+        title: "BASECAMP",
+        category: "Basecamp",
+        note: "Posko utama KKN Joyontakan",
+        y: -7.591337917094259,
+        x: 110.81803431523083,
+        created_by: "Sistem"
+      },
+      {
+        id: "seed-pak-rt",
+        title: "RUMAH PAK RT",
+        category: "Rumah Pak RT",
+        note: "Rumah Ketua RT",
+        y: -7.591522752551144,
+        x: 110.81779059384918,
+        created_by: "Sistem"
+      },
+      {
+        id: "seed-rumah-kader",
+        title: "RUMAH KADER",
+        category: "Rumah Ibu Kader",
+        note: "Rumah Ibu Kader",
+        y: -7.591413672348192,
+        x: 110.818987529539,
+        created_by: "Sistem"
+      }
+    ];
+
+    // ============================================================
+    // 3. WHITELIST NIM & NAMA ANGGOTA KKN
     // ============================================================
     const ALLOWED_USERS = {
       "202313109": "AISYAH HAROMAINI",
@@ -804,7 +836,6 @@
     const btnZoomIn = document.getElementById("btn-zoom-in");
     const btnZoomOut = document.getElementById("btn-zoom-out");
 
-    // Validasi apakah koordinat yang tersimpan adalah GPS asli (bukan % lama 0-100)
     function isValidLatLng(lat, lng) {
       return typeof lat === "number" && typeof lng === "number" && lat < -1 && lat > -12 && lng > 95 && lng < 142;
     }
@@ -812,13 +843,20 @@
     function initMap() {
       if (map) return;
 
+      // maxNativeZoom: 19 + maxZoom: 21 mencegah peta hilang/abu-abu saat zoom sangat dekat
       streetLayer = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 20,
+        maxNativeZoom: 19,
+        maxZoom: 21,
+        keepBuffer: 4,
+        updateWhenIdle: false,
         attribution: "&copy; OpenStreetMap"
       });
 
       satLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 20,
+        maxNativeZoom: 19,
+        maxZoom: 21,
+        keepBuffer: 4,
+        updateWhenIdle: false,
         attribution: "&copy; Esri"
       });
 
@@ -826,7 +864,7 @@
         center: DEFAULT_CENTER,
         zoom: 18,
         minZoom: 13,
-        maxZoom: 20,
+        maxZoom: 21,
         zoomControl: false,
         touchZoom: true,      // Pinch zoom 2 jari di HP
         scrollWheelZoom: true,
@@ -865,12 +903,11 @@
     }
 
     // ============================================================
-    // 3. REALTIME BROADCAST (NO DELAY) + DB PERSISTENCE
+    // 4. REALTIME BROADCAST (NO DELAY) + DB PERSISTENCE
     // ============================================================
     let lastDbSync = 0;
     function pushPositionNow(forceDb = false) {
       if (!currentUser) return;
-      // Simpan lng ke x, lat ke y agar kompatibel dengan tabel Supabase lama
       const payload = {
         nim: currentUser.nim,
         nama: currentUser.nama,
@@ -892,7 +929,7 @@
     }
 
     // ============================================================
-    // 4. LIVE GPS TRACKING (watchPosition)
+    // 5. LIVE GPS TRACKING (watchPosition)
     // ============================================================
     function startLiveGPS() {
       if (!("geolocation" in navigator)) {
@@ -961,7 +998,7 @@
     });
 
     // ============================================================
-    // 5. RENDERING MARKER, LANDMARK, & CHAT BUBBLE
+    // 6. RENDERING MARKER, LANDMARK, & CHAT BUBBLE
     // ============================================================
     function createUserIcon(user, bubbleText = "") {
       const firstName = user.nama.split(" ")[0];
@@ -1109,25 +1146,45 @@
     }
 
     function updateLandmarkUI() {
-      const list = Array.from(landmarksState.values()).sort((a, b) => b.id - a.id);
+      const list = Array.from(landmarksState.values());
       landmarkList.innerHTML = list.length === 0
         ? `<div class="list-sub">Belum ada titik lokasi. Klik <b>+ Titik</b> lalu klik peta.</div>`
-        : list.map(lm => `
-          <div class="list-item">
-            <div>
-              <div style="font-weight:700;">${lm.title}</div>
-              <div class="list-sub">${lm.category} · ${lm.note || "-"}</div>
+        : list.map(lm => {
+          const isSeed = String(lm.id).startsWith("seed-");
+          return `
+            <div class="list-item">
+              <div>
+                <div style="font-weight:700;">${lm.title}</div>
+                <div class="list-sub">${lm.category} · ${lm.note || "-"}</div>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button class="mini-btn" data-fly-lm="${lm.id}">Lihat</button>
+                ${isSeed ? "" : `<button class="mini-btn del" data-del-lm="${lm.id}">Hapus</button>`}
+              </div>
             </div>
-            <button class="mini-btn del" data-del-lm="${lm.id}">Hapus</button>
-          </div>
-        `).join("");
+          `;
+        }).join("");
+
+      landmarkList.querySelectorAll("[data-fly-lm]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lm = landmarksState.get(btn.dataset.flyLm) || landmarksState.get(Number(btn.dataset.flyLm));
+          if (lm && isValidLatLng(lm.y, lm.x)) {
+            map.flyTo([lm.y, lm.x], 19, { duration: 0.6 });
+            landmarkPanel.style.display = "none";
+          }
+        });
+      });
 
       landmarkList.querySelectorAll("[data-del-lm]").forEach(btn => {
         btn.addEventListener("click", async () => {
-          const id = Number(btn.dataset.delLm);
+          const id = btn.dataset.delLm;
+          if (String(id).startsWith("seed-")) {
+            alert("Titik utama ini dikunci permanen.");
+            return;
+          }
           if (!confirm("Hapus titik lokasi ini?")) return;
-          await supabaseClient.from("map_landmarks").delete().eq("id", id);
-          removeLandmarkEl(id);
+          await supabaseClient.from("map_landmarks").delete().eq("id", Number(id));
+          removeLandmarkEl(Number(id));
         });
       });
     }
@@ -1180,6 +1237,8 @@
     }
 
     async function loadInitialData() {
+      SEED_LANDMARKS.forEach(renderLandmark);
+
       const [{ data: posData }, { data: lmData }, { data: msgData }] = await Promise.all([
         supabaseClient.from("map_positions").select("*"),
         supabaseClient.from("map_landmarks").select("*").order("id", { ascending: true }),
